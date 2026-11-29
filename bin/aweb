@@ -9,7 +9,8 @@
 # More renders more of the page.
 # With chrome, cookies are kept in $home/lib/aweb/cookies;
 # Login (or aweb -l) opens the page in a Chrome window to log
-# in there; Reload once logged in.
+# in there; Reload once logged in. OS opens the page in the
+# system's browser.
 . $PLAN9/lib/acme.rc
 ifs=' 	
 '
@@ -97,6 +98,16 @@ if(~ $#chrome 1){
 fn login {
 	if(~ $#chrome 1)
 		AWEBCHROME=$chrome awebcdp -l -c $cookies $url >[2]/dev/null &
+}
+
+# open $url with the system's browser
+fn osopen {
+	if(test -x /usr/bin/open){
+		/usr/bin/open $url >/dev/null >[2=1] &
+	}
+	if not{
+		xdg-open $url >/dev/null >[2=1] &
+	}
 }
 
 # window width in pixels
@@ -235,6 +246,8 @@ fn event {
 			render
 		case Login
 			login
+		case OS
+			osopen
 		case Links
 			showlinks
 		case More
@@ -272,7 +285,7 @@ fn event {
 newwindow
 winname $url
 winctl dumpdir /
-tag=' Back Reload Links More Zoom+ Zoom- '
+tag=' Back Reload Links More Zoom+ Zoom- OS '
 if(~ $#chrome 1)
 	tag=$tag^'Login '
 echo -n $tag | winwrite tag
