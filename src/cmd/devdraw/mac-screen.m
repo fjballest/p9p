@@ -718,6 +718,17 @@ plan9buttons(void)
 		[[self window] toggleFullScreen:nil];
 }
 
+// nemo: a double tap (smart zoom: one finger on a Magic Mouse,
+// two on a trackpad) is sent, if $hwheel was set, as a mouse
+// event with 8, 16 and 2 set (see macme).
+- (void)smartMagnifyWithEvent:(NSEvent*)e
+{
+	if(!hwheel)
+		return;
+	[self sendmouse:8|16|2];
+	[self sendmouse:0];
+}
+
 - (void)touchesBeganWithEvent:(NSEvent*)e
 {
 	_tapping = YES;

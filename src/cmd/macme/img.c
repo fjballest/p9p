@@ -8,6 +8,11 @@
  * makes PgUp, PgDn, Home and End come as "KX" events for
  * pgup, pgdown, home and end instead of scrolling, and sweeps
  * lets B1 sweep a rectangle, sent as "MI x0 y0 0 n 1 x1 y1".
+ * With pagekeys, insisting with the wheel (or a swipe) past the
+ * end or the start of the image sends pgdown or pgup, and the
+ * image for pgup is shown from its end. zoomtaps makes a double
+ * tap (smart zoom, from devdraw) come as zoomtap; the next image
+ * keeps the tapped point under the mouse.
  * Reading the image file gives the size of the panel and of
  * the image, to fit the image to the panel.
  * nemo
@@ -157,6 +162,49 @@ waitup(void)
 		readmouse(mousectl);
 }
 
+static int imgkey(Window*, char*);
+
+static uint
+ms(void)
+{
+	return nsec()/1000000;
+}
+
+enum {
+	Overmax = 40,	// lines past the edge to turn the page
+	Overgap = 600,	// ms without wheel events between tries
+};
+
+// the wheel (or a swipe) went n lines past the end (or -n past
+// the start) of the image. Reaching the edge does nothing (the
+// scroll, or its inertia, may go on); stopping there and trying
+// again for Overmax lines turns the page.
+static void
+imgover(Window *w, int n)
+{
+	uint now;
+
+	if(!w->pagekeys)
+		return;
+	now = ms();
+	if(now - w->overt > Overgap){
+		w->overok = TRUE;
+		w->over = 0;
+	}
+	w->overt = now;
+	if(!w->overok)
+		return;
+	if((n < 0) != (w->over < 0))
+		w->over = 0;
+	w->over += n;
+	if(w->over >= Overmax || w->over <= -Overmax){
+		w->imgend = w->over < 0;
+		w->overok = FALSE;
+		w->over = 0;
+		imgkey(w, w->imgend ? "pgup" : "pgdown");
+	}
+}
+
 void
 imgmouse(Window *w, Mouse *m)
 {
@@ -166,6 +214,18 @@ imgmouse(Window *w, Mouse *m)
 	char buf[64];
 
 	h = w->body.fr.font->height;
+	if((m->buttons & (8|16|2)) == (8|16|2)){
+		// double tap (smart zoom) from devdraw
+		if(w->zoomtaps && ptinrect(m->xy, imgrect(w))){
+			r = imgrect(w);
+			w->tapped = TRUE;
+			w->tapscr = subpt(m->xy, r.min);
+			w->tapimg = addpt(w->tapscr, w->imgoff);
+			w->tapsz = Pt(Dx(w->img->r), Dy(w->img->r));
+			imgkey(w, "zoomtap");
+		}
+		return;
+	}
 	if((m->buttons & (8|16)) == (8|16)){
 		// horizontal swipe from devdraw: bit 0 for left, delta from bit 5
 		n = m->buttons>>5;
@@ -173,8 +233,15 @@ imgmouse(Window *w, Mouse *m)
 			n = 1;
 		if(n > 30)
 			n = 30;
+		p = w->imgoff;
 		w->imgoff.x += (m->buttons&1) ? -n*h : n*h;
-		imgdraw(w);
+		imgclamp(w);
+		if(eqpt(p, w->imgoff))
+			imgover(w, (m->buttons&1) ? -n : n);
+		else{
+			w->overok = FALSE;
+			imgdraw(w);
+		}
 		return;
 	}
 	if(m->buttons & (8|16)){
@@ -186,7 +253,12 @@ imgmouse(Window *w, Mouse *m)
 			n = 1;
 		if(n > 30)
 			n = 30;
+		p = w->imgoff;
 		imgscroll(w, (m->buttons&8) ? -n*h : n*h);
+		if(eqpt(p, w->imgoff))
+			imgover(w, (m->buttons&8) ? -n : n);
+		else
+			w->overok = FALSE;
 		return;
 	}
 	r = imgrect(w);
@@ -312,10 +384,17 @@ imgload(Window *w)
 		snprint(err, sizeof err, "bad image: %r");
 		return err;
 	}
+	w->imgoff = ZP;
+	if(w->tapped && w->img != nil && Dx(w->img->r) > 0 && Dy(w->img->r) > 0){
+		w->imgoff.x = (vlong)w->tapimg.x*Dx(i->r)/w->tapsz.x - w->tapscr.x;
+		w->imgoff.y = (vlong)w->tapimg.y*Dy(i->r)/w->tapsz.y - w->tapscr.y;
+	}else if(w->imgend && ms() - w->overt < 5000)
+		w->imgoff.y = Dy(i->r);	// clamped when drawn
+	w->tapped = FALSE;
+	w->imgend = FALSE;
 	if(w->img != nil)
 		freeimage(w->img);
 	w->img = i;
-	w->imgoff = ZP;
 	winresize(w, w->r, FALSE, TRUE);
 	flushimage(display, 1);
 	return nil;
@@ -332,6 +411,9 @@ imgfree(Window *w)
 	w->nimgbuf = 0;
 	w->pagekeys = FALSE;
 	w->sweeps = FALSE;
+	w->zoomtaps = FALSE;
+	w->tapped = FALSE;
+	w->imgend = FALSE;
 }
 
 // panel and image sizes, for the image file

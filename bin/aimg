@@ -2,7 +2,8 @@
 # aimg [-s percent] file - show an image in a macme window.
 # Zoom+ and Zoom- in the tag scale it (with ImageMagick's convert),
 # and Zoom! fits it to the window. Get reads the file again, and
-# OS opens it with the system's viewer.
+# OS opens it with the system's viewer. A double tap zooms in, and
+# another one zooms back out.
 . $PLAN9/lib/acme.rc
 ifs=' 	
 '
@@ -63,10 +64,22 @@ fn event {
 	switch($2){
 	case x X
 		switch($9){
+		case zoomtap
+			if(~ $#unzoom 0){
+				unzoom=$scale
+				scale=`{expr $scale '*' 2}
+			}
+			if not{
+				scale=$unzoom
+				unzoom=()
+			}
+			show
 		case Zoom+
+			unzoom=()
 			scale=`{expr $scale '*' 5 / 4}
 			show
 		case Zoom-
+			unzoom=()
 			if(! ~ $scale [0-9] 1[0-9]){
 				scale=`{expr $scale '*' 4 / 5}
 				show
@@ -76,6 +89,7 @@ fn event {
 		case OS
 			osopen
 		case Zoom!
+			unzoom=()
 			s=`{winread image | awk '{
 				if($3 <= 0 || $4 <= 0){ print '$scale'; exit }
 				x = $1/$3; y = $2/$4
@@ -99,6 +113,8 @@ fn event {
 newwindow
 winname $f
 winctl dumpdir /
+winctl zoomtaps
+unzoom=()
 echo -n ' Get Zoom+ Zoom- Zoom! OS ' | winwrite tag
 show
 winctl clean

@@ -706,6 +706,10 @@ xfidctlwrite(Xfid *x, Window *w)
 			w->sweeps = TRUE;
 			m = 6;
 		}else
+		if(strncmp(p, "zoomtaps", 8) == 0){	// macme: double taps come as zoomtap
+			w->zoomtaps = TRUE;
+			m = 8;
+		}else
 		if(strncmp(p, "place ", 6) == 0){	// macme: move to column n at percent
 			pp = p+6;
 			m = 6;

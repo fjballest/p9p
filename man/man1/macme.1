@@ -92,6 +92,25 @@ MI\fIx0 y0\fP 0 \fIn\fP 1 \fIx1 y1\fP
 .PP
 with the corners in the image; a click without moving
 is sent as usual.
+The ctl message
+.B zoomtaps
+makes a double tap (macOS smart zoom: one finger on a Magic Mouse,
+two on a trackpad) come as a
+.B KX
+event for
+.BR zoomtap ;
+the next image written keeps the tapped point under the mouse,
+scaled to its size.
+With
+.BR pagekeys ,
+scrolling (or swiping) on past the end or the start of the image,
+after stopping there, sends
+.B pgdown
+or
+.BR pgup ;
+the image written after a
+.B pgup
+is shown from its end.
 .PP
 The ctl message
 .B place
@@ -173,7 +192,13 @@ opens it with the system's viewer
 .RB ( open
 on macOS,
 .I xdg-open
-elsewhere).
+elsewhere), and a double tap zooms in (twice the size,
+around the tapped point), and another one back out.
+In
+.IR apdf ,
+scrolling down past the end of a page, after stopping there,
+goes to the next one, and scrolling up past its start goes
+to the end of the previous one.
 .B Next
 and
 .B Prev

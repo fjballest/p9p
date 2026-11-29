@@ -11,6 +11,9 @@
 # page and B3 to the next. Sweeping with B1 snarfs the text in the
 # rectangle, and Text shows the text of the page in a window.
 # Get reads the file again, and OS opens it with the system's viewer.
+# A double tap zooms in on the page, and another one zooms back out.
+# Scrolling on past the end (or the start) of a page goes to the
+# next (or the previous) one.
 . $PLAN9/lib/acme.rc
 ifs=' 	
 '
@@ -257,15 +260,28 @@ fn event {
 				page=$n
 				render
 			}
+		case zoomtap
+			if(~ $#unzoom 0){
+				unzoom=$res
+				res=`{expr $res '*' 2}
+			}
+			if not{
+				res=$unzoom
+				unzoom=()
+			}
+			render
 		case Zoom+
+			unzoom=()
 			res=`{expr $res '*' 5 / 4}
 			render
 		case Zoom-
+			unzoom=()
 			if(! ~ $res [0-9] 1[0-9]){
 				res=`{expr $res '*' 4 / 5}
 				render
 			}
 		case Zoom!
+			unzoom=()
 			zoomfit
 		case Text
 			showtext
@@ -312,6 +328,8 @@ winname $f
 winctl dumpdir /
 winctl pagekeys
 winctl sweeps
+winctl zoomtaps
+unzoom=()
 echo -n ' Get Next Prev Zoom+ Zoom- Zoom! Text OS ' | winwrite tag
 winctl clean
 if(! render){

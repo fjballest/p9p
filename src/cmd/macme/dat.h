@@ -245,6 +245,15 @@ struct Window
 	long	nimgbuf;
 	uchar	pagekeys;	// send page keys to the client
 	uchar	sweeps;	// B1 can sweep a rectangle on the image
+	uchar	zoomtaps;	// send double taps as zoomtap
+	uchar	imgend;	// show the next image from its end
+	uchar	tapped;	// keep tapimg at tapscr in the next image
+	Point	tapimg;	// tapped point in the image (from its min)
+	Point	tapscr;	// and in the panel
+	Point	tapsz;	// size of the tapped image
+	int	over;	// how far the wheel went past the edge
+	uint	overt;	// when it last tried
+	uchar	overok;	// it stopped there before trying again
 	Rectangle	r;
 	uchar	isdir;
 	uchar	isscratch;
