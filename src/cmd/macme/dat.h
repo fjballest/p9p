@@ -254,6 +254,8 @@ struct Window
 	int	over;	// how far the wheel went past the edge
 	uint	overt;	// when it last tried
 	uchar	overok;	// it stopped there before trying again
+	uint	busy;	// when a gesture was sent, until the next image
+	uint	dropt;	// when a gesture was last dropped
 	Rectangle	r;
 	uchar	isdir;
 	uchar	isscratch;

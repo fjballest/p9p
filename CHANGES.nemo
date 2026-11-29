@@ -111,7 +111,9 @@ macme, apdf, aimg (new, prototype)
 	pgup or pgdown), sweeps lets B1 sweep rectangles on the
 	image, zoomtaps sends double taps as zoomtap and
 	shift-scrolls as zoomby percent, and send text makes
-	text come to the client as if executed. apdf shows PDF pages
+	text come to the client as if executed. Gestures that come
+	while the client draws the image for the last one are
+	dropped. apdf shows PDF pages
 	(Next, Prev, PgUp, PgDn, Home, End, Z+, Z-, and
 	Z! to fit the window; pages start fit to the window,
 	and gs pages are antialiased; clicks follow links, or

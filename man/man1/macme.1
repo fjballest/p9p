@@ -116,6 +116,10 @@ once for each scroll;
 the image written after a
 .B pgup
 is shown from its end.
+Until the client writes the image for one of these gestures
+(or for 3 seconds), further gestures, and the rest of the
+scroll that made them, are dropped, so they do not pile up
+while the client is busy.
 The ctl message
 .B send
 .I text

@@ -175,7 +175,36 @@ enum {
 	Overfit = 8,	// the same, when the whole image is shown
 	Overgap = 600,	// ms without wheel events to turn again
 	Zoomwait = 250,	// ms without shift-wheel events to zoom
+	Busymax = 3000,	// ms to wait for the image after a gesture
+	Dropwait = 400,	// ms without gestures to take them again
 };
+
+// The client takes a while to draw the image for a gesture (a page
+// turn or a zoom): gestures that come meanwhile, and the rest of the
+// scroll that made them, are dropped, or they would pile up.
+static int
+imgbusy(Window *w)
+{
+	uint now;
+
+	now = ms();
+	if((w->busy && now - w->busy < Busymax) || now - w->dropt < Dropwait){
+		w->dropt = now;
+		return 1;
+	}
+	w->busy = 0;
+	return 0;
+}
+
+// send a gesture to the client
+static void
+imggesture(Window *w, char *name)
+{
+	w->busy = ms();
+	if(w->busy == 0)
+		w->busy = 1;
+	imgkey(w, name);
+}
 
 // the wheel (or a swipe) went n lines past the end (or -n past
 // the start) of the image: going on turns the page, once
@@ -187,6 +216,8 @@ imgover(Window *w, int n)
 	int max;
 
 	if(!w->pagekeys)
+		return;
+	if(imgbusy(w))
 		return;
 	now = ms();
 	if(now - w->overt > Overgap){
@@ -206,7 +237,7 @@ imgover(Window *w, int n)
 		w->imgend = w->over < 0;
 		w->overok = FALSE;
 		w->over = 0;
-		imgkey(w, w->imgend ? "pgup" : "pgdown");
+		imggesture(w, w->imgend ? "pgup" : "pgdown");
 	}
 }
 
@@ -222,6 +253,8 @@ static Timer *zoomtimer;
 static void
 imgzoom(Window *w, Point xy, int n)
 {
+	if(imgbusy(w))
+		return;
 	if(zoomid != w->id)
 		zoomn = 0;
 	zoomid = w->id;
@@ -260,15 +293,15 @@ imgzoomfire(void)
 		return;
 	}
 	w = lookid(zoomid, FALSE);
-	f = 100*exp(zoomn*0.005);
+	f = 100*exp(zoomn*0.002);
 	zoomid = 0;
 	zoomn = 0;
 	if(w == nil || w->img == nil || !w->zoomtaps)
 		return;
-	if(f < 20)
-		f = 20;
-	if(f > 500)
-		f = 500;
+	if(f < 50)
+		f = 50;
+	if(f > 200)
+		f = 200;
 	if((int)f == 100)
 		return;
 	winlock(w, 'M');
@@ -280,7 +313,7 @@ imgzoomfire(void)
 		w->tapsz = Pt(Dx(w->img->r), Dy(w->img->r));
 	}
 	snprint(buf, sizeof buf, "zoomby %d", (int)f);
-	imgkey(w, buf);
+	imggesture(w, buf);
 	winunlock(w);
 }
 
@@ -301,13 +334,13 @@ imgmouse(Window *w, Mouse *m)
 	}
 	if((m->buttons & (8|16|2)) == (8|16|2)){
 		// double tap (smart zoom) from devdraw
-		if(w->zoomtaps && ptinrect(m->xy, imgrect(w))){
+		if(w->zoomtaps && ptinrect(m->xy, imgrect(w)) && !imgbusy(w)){
 			r = imgrect(w);
 			w->tapped = TRUE;
 			w->tapscr = subpt(m->xy, r.min);
 			w->tapimg = addpt(w->tapscr, w->imgoff);
 			w->tapsz = Pt(Dx(w->img->r), Dy(w->img->r));
-			imgkey(w, "zoomtap");
+			imggesture(w, "zoomtap");
 		}
 		return;
 	}
@@ -484,6 +517,7 @@ imgload(Window *w)
 		w->imgoff.y = Dy(i->r);	// clamped when drawn
 	w->tapped = FALSE;
 	w->imgend = FALSE;
+	w->busy = 0;
 	if(w->img != nil)
 		freeimage(w->img);
 	w->img = i;
