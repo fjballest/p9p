@@ -385,20 +385,31 @@ isplus(Rune *name, int n)
 	return 0;
 }
 
+// guide files (named guide) get Get, and Put writes them
+// without complaining that they changed or already exist.
+int
+isguide(Rune *name, int n)
+{
+	static Rune Lguide[] = { 'g', 'u', 'i', 'd', 'e', 0 };
+
+	if(n < 5 || !runeeq(Lguide, 5, name+(n-5), 5))
+		return 0;
+	return n == 5 || name[n-6] == '/';
+}
+
 void
 winsetname(Window *w, Rune *name, int n)
 {
 	Text *t;
 	Window *v;
 	int i;
-	static Rune Lslashguide[] = { '/', 'g', 'u', 'i', 'd', 'e', 0 };
 	static Rune Ldotout[] = { '.', 'o', 'u', 't', 0 };
 
 	t = &w->body;
 	if(runeeq(t->file->name, t->file->nname, name, n) == TRUE)
 		return;
 	w->isscratch = FALSE;
-	if(n>=6 && runeeq(Lslashguide, 6, name+(n-6), 6))
+	if(isguide(name, n))
 		w->isscratch = TRUE;
 	else if(isplus(name, n))
 		w->isscratch = TRUE;
@@ -541,7 +552,7 @@ winsettag1(Window *w)
 			i += 4;
 		}
 	}
-	if(w->isdir || w->isout){
+	if(w->isdir || w->isout || isguide(w->body.file->name, w->body.file->nname)){
 		runemove(new+i, Lget, 4);
 		i += 4;
 	}

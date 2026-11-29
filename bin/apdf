@@ -10,6 +10,7 @@
 # the document; needs mutool); elsewhere, B1 goes to the previous
 # page and B3 to the next. Sweeping with B1 snarfs the text in the
 # rectangle, and Text shows the text of the page in a window.
+# Get reads the file again, and OS opens it with the system's viewer.
 . $PLAN9/lib/acme.rc
 ifs=' 	
 '
@@ -222,6 +223,16 @@ fn showtext {
 	rm -f $tmp.txt
 }
 
+# open $f with the system's viewer
+fn osopen {
+	if(test -x /usr/bin/open){
+		/usr/bin/open $f >/dev/null >[2=1] &
+	}
+	if not{
+		xdg-open $f >/dev/null >[2=1] &
+	}
+}
+
 fn event {
 	switch($2){
 	case x X
@@ -258,6 +269,13 @@ fn event {
 			zoomfit
 		case Text
 			showtext
+		case Get
+			if(! render){
+				page=1
+				render
+			}
+		case OS
+			osopen
 		case *
 			winwriteevent $*
 		}
@@ -294,7 +312,7 @@ winname $f
 winctl dumpdir /
 winctl pagekeys
 winctl sweeps
-echo -n ' Next Prev Zoom+ Zoom- Zoom! Text ' | winwrite tag
+echo -n ' Get Next Prev Zoom+ Zoom- Zoom! Text OS ' | winwrite tag
 winctl clean
 if(! render){
 	echo apdf: $f: no page $page >[1=2]

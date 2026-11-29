@@ -11,7 +11,9 @@ acme
 	not by a fixed step (see devdraw below).
 
 	A window with + in the last element of its name is a scratch
-	window; *.out windows get Get in the tag.
+	window; *.out and guide windows get Get in the tag, and
+	Put writes guide files even if they changed or already
+	exist.
 
 	! is a file name character.
 
@@ -109,7 +111,8 @@ macme, apdf, aimg (new, prototype)
 	and gs pages are antialiased; clicks follow links, or
 	go to the previous (B1) or next (B3) page; sweeping with
 	B1 snarfs the text in the rectangle, and Text shows the
-	page text), aimg shows image files (Zoom+,
+	page text; Get reloads the file and OS opens it with the
+	system viewer, as in aimg), aimg shows image files (Zoom+,
 	Zoom-, Zoom!), and aweb shows web pages rendered by a
 	headless Chrome (clicks follow links; Links, Back,
 	Reload, More, Zoom+, Zoom-, and Login to log in to a site

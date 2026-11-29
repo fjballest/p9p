@@ -732,7 +732,7 @@ putfile(File *f, int q0, int q1, Rune *namer, int nname)
 	w = f->curtext->w;
 	name = runetobyte(namer, nname);
 	d = dirstat(name);
-	if(d!=nil && runeeq(namer, nname, f->name, f->nname)){
+	if(d!=nil && runeeq(namer, nname, f->name, f->nname) && !isguide(namer, nname)){
 		if(f->dev!=d->dev || f->qidpath!=d->qid.path || f->mtime != d->mtime)
 			checksha1(name, f, d);
 		if(f->dev!=d->dev || f->qidpath!=d->qid.path || f->mtime != d->mtime) {
