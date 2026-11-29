@@ -107,12 +107,12 @@ the next image written keeps the point under the mouse there,
 scaled to its size.
 With
 .BR pagekeys ,
-scrolling (or swiping) on past the end or the start of the image
+a new scroll (or swipe) past the end or the start of the image
 (a little when it is all shown) sends
 .B pgdown
 or
-.BR pgup ,
-once for each scroll;
+.BR pgup ;
+the rest of the scroll that got to the edge does not;
 the image written after a
 .B pgup
 is shown from its end.
@@ -213,8 +213,8 @@ around the tapped point), and another one back out,
 and scrolling with shift held zooms in or out around the mouse.
 In
 .IR apdf ,
-scrolling down past the end of a page (or at all, if the page is
-all shown) goes to the next one, and scrolling up past its start
+scrolling down again at the end of a page (or at all, if the page
+is all shown) goes to the next one, and scrolling up past its start
 goes to the end of the previous one.
 .B TOC
 shows the table of contents (if any; it needs

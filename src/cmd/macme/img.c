@@ -173,7 +173,7 @@ ms(void)
 enum {
 	Overmax = 30,	// lines past the edge to turn the page
 	Overfit = 8,	// the same, when the whole image is shown
-	Overgap = 600,	// ms without wheel events to turn again
+	Overgap = 400,	// ms without wheel events for a new scroll
 	Zoomwait = 250,	// ms without shift-wheel events to zoom
 	Busymax = 3000,	// ms to wait for the image after a gesture
 	Dropwait = 400,	// ms without gestures to take them again
@@ -207,8 +207,9 @@ imggesture(Window *w, char *name)
 }
 
 // the wheel (or a swipe) went n lines past the end (or -n past
-// the start) of the image: going on turns the page, once
-// for each scroll (until the wheel stops for Overgap ms).
+// the start) of the image: a new scroll there (after the wheel
+// stops for Overgap ms) turns the page; the rest of the scroll
+// that got there, or that turned the page, does not.
 static void
 imgover(Window *w, int n)
 {
@@ -361,7 +362,11 @@ imgmouse(Window *w, Mouse *m)
 		if(eqpt(p, w->imgoff))
 			imgover(w, (m->buttons&1) ? -n : n);
 		else{
+			// the rest of the swipe that got to the edge
+			// does not turn the page
 			w->over = 0;
+			w->overok = FALSE;
+			w->overt = ms();
 			imgdraw(w);
 		}
 		return;
@@ -383,8 +388,13 @@ imgmouse(Window *w, Mouse *m)
 		imgscroll(w, (m->buttons&8) ? -n*h : n*h);
 		if(eqpt(p, w->imgoff))
 			imgover(w, (m->buttons&8) ? -n : n);
-		else
+		else{
+			// the rest of the scroll that got to the edge
+			// does not turn the page
 			w->over = 0;
+			w->overok = FALSE;
+			w->overt = ms();
+		}
 		return;
 	}
 	r = imgrect(w);
