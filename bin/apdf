@@ -1,10 +1,10 @@
 #!/usr/local/plan9/bin/rc
 # apdf [-r dpi] file [page] - show a PDF in a macme window, a page at a time.
 # Next and Prev in the tag (or PgDn and PgUp, Home and End) move
-# through the pages; Zoom+ and Zoom- scale them, and Zoom! fits the
+# through the pages; Z+ and Z- scale them, and Z! fits the
 # page to the window.
 # Pages are rendered with mutool, pdftoppm, or gs, whichever is
-# found first (mutool looks best: brew install mupdf-tools).
+# found first (mutool looks best: port install mupdf).
 # Without -r, the first page shown is fit to the window.
 # A click on a link follows it (plumbing it if it is not a page of
 # the document; needs mutool); elsewhere, B1 goes to the previous
@@ -13,7 +13,9 @@
 # Get reads the file again, and OS opens it with the system's viewer.
 # A double tap zooms in on the page, and another one zooms back out.
 # Scrolling on past the end (or the start) of a page goes to the
-# next (or the previous) one.
+# next (or the previous) one; shift-scrolling zooms in or out
+# around the mouse. TOC shows the table of contents in a window,
+# where B3 on a line goes to its page (needs mutool).
 . $PLAN9/lib/acme.rc
 ifs=' 	
 '
@@ -236,6 +238,55 @@ fn osopen {
 	}
 }
 
+# the table of contents, in a new window; B3 on a line there
+# goes to its page here (the window runs its own event loop)
+fn showtoc {
+	if(! has mutool){
+		echo apdf: TOC needs mutool >[1=2]
+		status=''
+	}
+	if not{
+		mutool run $PLAN9/lib/apdftoc.js $f >$tmp.toc >[2]/dev/null
+		if(! test -s $tmp.toc){
+			echo apdf: $f: no table of contents >[1=2]
+			rm -f $tmp.toc
+		}
+		if not{
+			toc &
+		}
+	}
+}
+
+# the TOC window's own event loop
+fn toc {
+	@{
+		pdf=$winid
+		newwindow
+		winname $f^'+toc'
+		winwrite body <$tmp.toc
+		winctl clean
+		rm -f $tmp.toc
+		echo -n 0 | winwrite addr
+		winctl 'dot=addr'
+		# at the top of the first column, out of the way
+		winctl place 0 0
+		winctl show
+		fn event {
+			switch($2){
+			case l L
+				# the page starts the line clicked
+				echo -n '#'^$3^'-+' | winwrite addr >[2]/dev/null
+				p=`{winread xdata | awk -F'	' '{print $1; exit}'}
+				if(~ $p [0-9]*)
+					echo send goto $p | 9p write acme/$pdf/ctl
+			case *
+				winwriteevent $*
+			}
+		}
+		wineventloop
+	}
+}
+
 fn event {
 	switch($2){
 	case x X
@@ -270,19 +321,38 @@ fn event {
 				unzoom=()
 			}
 			render
-		case Zoom+
+		case 'zoomby '*
+			# shift-wheel: $9 is "zoomby percent"
+			unzoom=()
+			r=`{echo $9 $res | awk '{r = int($3*$2/100); print (r < 10) ? 10 : (r > 2000) ? 2000 : r}'}
+			if(! ~ $r $res){
+				res=$r
+				render
+			}
+		case 'goto '*
+			# from the TOC window
+			p=`{echo $9 | awk '{print $2}'}
+			if(~ $p [0-9]* && ! ~ $p $page){
+				o=$page
+				page=$p
+				if(! render)
+					page=$o
+			}
+		case Z+
 			unzoom=()
 			res=`{expr $res '*' 5 / 4}
 			render
-		case Zoom-
+		case Z-
 			unzoom=()
 			if(! ~ $res [0-9] 1[0-9]){
 				res=`{expr $res '*' 4 / 5}
 				render
 			}
-		case Zoom!
+		case Z!
 			unzoom=()
 			zoomfit
+		case TOC
+			showtoc
 		case Text
 			showtext
 		case Get
@@ -330,7 +400,7 @@ winctl pagekeys
 winctl sweeps
 winctl zoomtaps
 unzoom=()
-echo -n ' Get Next Prev Zoom+ Zoom- Zoom! Text OS ' | winwrite tag
+echo -n ' Get Next Prev Z+ Z- Z! TOC Text OS ' | winwrite tag
 winctl clean
 if(! render){
 	echo apdf: $f: no page $page >[1=2]

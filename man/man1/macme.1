@@ -98,19 +98,30 @@ makes a double tap (macOS smart zoom: one finger on a Magic Mouse,
 two on a trackpad) come as a
 .B KX
 event for
-.BR zoomtap ;
-the next image written keeps the tapped point under the mouse,
+.BR zoomtap ,
+and scrolling with shift held (added up until the wheel stops)
+as one for
+.B zoomby
+.IR percent ;
+the next image written keeps the point under the mouse there,
 scaled to its size.
 With
 .BR pagekeys ,
-scrolling (or swiping) on past the end or the start of the image,
-after stopping there, sends
+scrolling (or swiping) on past the end or the start of the image
+(a little when it is all shown) sends
 .B pgdown
 or
-.BR pgup ;
+.BR pgup ,
+once for each scroll;
 the image written after a
 .B pgup
 is shown from its end.
+The ctl message
+.B send
+.I text
+makes
+.I text
+come to the client as if it had been executed.
 .PP
 The ctl message
 .B place
@@ -192,23 +203,29 @@ opens it with the system's viewer
 .RB ( open
 on macOS,
 .I xdg-open
-elsewhere), and a double tap zooms in (twice the size,
-around the tapped point), and another one back out.
+elsewhere), a double tap zooms in (twice the size,
+around the tapped point), and another one back out,
+and scrolling with shift held zooms in or out around the mouse.
 In
 .IR apdf ,
-scrolling down past the end of a page, after stopping there,
-goes to the next one, and scrolling up past its start goes
-to the end of the previous one.
+scrolling down past the end of a page (or at all, if the page is
+all shown) goes to the next one, and scrolling up past its start
+goes to the end of the previous one.
+.B TOC
+shows the table of contents (if any; it needs
+.IR mutool )
+in a window at the top of the first column, with the page of each
+entry; button 3 on an entry goes to its page.
 .B Next
 and
 .B Prev
 in the tag, or the PgDn and PgUp keys, move through the pages;
 Home and End go to the first and last ones.
-.B Zoom+
+.B Z+
 and
-.B Zoom-
+.B Z-
 change their size, and
-.B Zoom!
+.B Z!
 fits the page to the window.
 .PP
 .I Aimg
@@ -217,10 +234,10 @@ shows an image file (PNG, JPEG and GIF with the
 programs, others with ImageMagick's
 .IR convert ),
 with the same
-.BR Zoom+ ,
-.B Zoom-
+.BR Z+ ,
+.B Z-
 and
-.B Zoom!
+.B Z!
 in the tag.
 .PP
 .I Aweb
@@ -243,9 +260,9 @@ goes back,
 renders again,
 .B More
 doubles the height, and
-.B Zoom+
+.B Z+
 and
-.B Zoom-
+.B Z-
 scale the page, and
 .B OS
 opens it in the system's browser.

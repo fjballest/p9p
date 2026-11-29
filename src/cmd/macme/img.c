@@ -171,18 +171,20 @@ ms(void)
 }
 
 enum {
-	Overmax = 40,	// lines past the edge to turn the page
-	Overgap = 600,	// ms without wheel events between tries
+	Overmax = 30,	// lines past the edge to turn the page
+	Overfit = 8,	// the same, when the whole image is shown
+	Overgap = 600,	// ms without wheel events to turn again
+	Zoomwait = 250,	// ms without shift-wheel events to zoom
 };
 
 // the wheel (or a swipe) went n lines past the end (or -n past
-// the start) of the image. Reaching the edge does nothing (the
-// scroll, or its inertia, may go on); stopping there and trying
-// again for Overmax lines turns the page.
+// the start) of the image: going on turns the page, once
+// for each scroll (until the wheel stops for Overgap ms).
 static void
 imgover(Window *w, int n)
 {
 	uint now;
+	int max;
 
 	if(!w->pagekeys)
 		return;
@@ -197,12 +199,89 @@ imgover(Window *w, int n)
 	if((n < 0) != (w->over < 0))
 		w->over = 0;
 	w->over += n;
-	if(w->over >= Overmax || w->over <= -Overmax){
+	max = Overmax;
+	if(Dy(w->img->r) <= Dy(imgrect(w)))
+		max = Overfit;
+	if(w->over >= max || w->over <= -max){
 		w->imgend = w->over < 0;
 		w->overok = FALSE;
 		w->over = 0;
 		imgkey(w, w->imgend ? "pgup" : "pgdown");
 	}
+}
+
+// shift-wheel zooms are added up, and sent as "zoomby percent"
+// once the wheel stops for Zoomwait ms (see imgzoomc). The next
+// image keeps the point under the mouse there.
+static int zoomid;	// window being zoomed
+static int zoomn;	// wheel delta so far
+static uint zoomt;	// time of the last event
+static Point zoomxy;	// mouse there
+static Timer *zoomtimer;
+
+static void
+imgzoom(Window *w, Point xy, int n)
+{
+	if(zoomid != w->id)
+		zoomn = 0;
+	zoomid = w->id;
+	zoomn += n;
+	zoomt = ms();
+	zoomxy = xy;
+	if(zoomtimer == nil)
+		zoomtimer = timerstart(Zoomwait);
+}
+
+// the channel for mousethread to wait for a zoom, or nil
+Channel*
+imgzoomc(void)
+{
+	if(zoomtimer == nil)
+		return nil;
+	return zoomtimer->c;
+}
+
+// the zoom timer fired: send the zoom if the wheel stopped.
+// Called with the row locked.
+void
+imgzoomfire(void)
+{
+	Window *w;
+	Rectangle r;
+	uint dt;
+	double f;
+	char buf[32];
+
+	timerstop(zoomtimer);
+	zoomtimer = nil;
+	dt = ms() - zoomt;
+	if(dt < Zoomwait){
+		zoomtimer = timerstart(Zoomwait - dt);
+		return;
+	}
+	w = lookid(zoomid, FALSE);
+	f = 100*exp(zoomn*0.005);
+	zoomid = 0;
+	zoomn = 0;
+	if(w == nil || w->img == nil || !w->zoomtaps)
+		return;
+	if(f < 20)
+		f = 20;
+	if(f > 500)
+		f = 500;
+	if((int)f == 100)
+		return;
+	winlock(w, 'M');
+	r = imgrect(w);
+	if(ptinrect(zoomxy, r)){
+		w->tapped = TRUE;
+		w->tapscr = subpt(zoomxy, r.min);
+		w->tapimg = addpt(w->tapscr, w->imgoff);
+		w->tapsz = Pt(Dx(w->img->r), Dy(w->img->r));
+	}
+	snprint(buf, sizeof buf, "zoomby %d", (int)f);
+	imgkey(w, buf);
+	winunlock(w);
 }
 
 void
@@ -214,6 +293,12 @@ imgmouse(Window *w, Mouse *m)
 	char buf[64];
 
 	h = w->body.fr.font->height;
+	if((m->buttons & (8|16|4)) == (8|16|4)){
+		// shift-wheel from devdraw: bit 0 for up, delta from bit 5
+		if(w->zoomtaps && ptinrect(m->xy, imgrect(w)))
+			imgzoom(w, m->xy, (m->buttons&1) ? m->buttons>>5 : -(m->buttons>>5));
+		return;
+	}
 	if((m->buttons & (8|16|2)) == (8|16|2)){
 		// double tap (smart zoom) from devdraw
 		if(w->zoomtaps && ptinrect(m->xy, imgrect(w))){
@@ -239,7 +324,7 @@ imgmouse(Window *w, Mouse *m)
 		if(eqpt(p, w->imgoff))
 			imgover(w, (m->buttons&1) ? -n : n);
 		else{
-			w->overok = FALSE;
+			w->over = 0;
 			imgdraw(w);
 		}
 		return;
@@ -258,7 +343,7 @@ imgmouse(Window *w, Mouse *m)
 		if(eqpt(p, w->imgoff))
 			imgover(w, (m->buttons&8) ? -n : n);
 		else
-			w->overok = FALSE;
+			w->over = 0;
 		return;
 	}
 	r = imgrect(w);
@@ -303,6 +388,13 @@ imgkey(Window *w, char *name)
 	w->owner = 'K';
 	winevent(w, "X0 0 0 %d %s\n", utflen(name), name);
 	return 1;
+}
+
+// the ctl message send: text comes to the client as if executed
+void
+imgsend(Window *w, char *text)
+{
+	imgkey(w, text);
 }
 
 int

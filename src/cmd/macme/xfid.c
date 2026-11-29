@@ -710,6 +710,18 @@ xfidctlwrite(Xfid *x, Window *w)
 			w->zoomtaps = TRUE;
 			m = 8;
 		}else
+		if(strncmp(p, "send ", 5) == 0){	// macme: text comes to the client as if executed
+			pp = p+5;
+			m = 5;
+			q = memchr(pp, '\n', e-pp);
+			if(q == nil){
+				err = Ebadctl;
+				break;
+			}
+			*q = 0;
+			imgsend(w, pp);
+			m += (q+1) - (p+5);
+		}else
 		if(strncmp(p, "place ", 6) == 0){	// macme: move to column n at percent
 			pp = p+6;
 			m = 6;

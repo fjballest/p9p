@@ -629,8 +629,26 @@ rpc_resizewindow(Client *c, Rectangle r)
 	// If $hwheel was set when devdraw started, mostly horizontal
 	// swipes are sent too, with both 8 and 16 set, bit 0 set for
 	// left, and the delta shifted left by 5 (see macme).
+	// With shift held, they are sent as 8, 16 and 4 set, bit 0
+	// set for up (macOS may turn them into horizontal ones).
 	s = [e scrollingDeltaY];
 	h = [e scrollingDeltaX];
+	if(hwheel && ([e modifierFlags] & NSEventModifierFlagShift)){
+		n = (short)(fabs(h) > fabs(s) ? h : s);
+		if(n == 0)
+			return;
+		b = 8|16|4;
+		if(n > 0)
+			b |= 1;
+		else
+			n = -n;
+		if(n > 1000)
+			n = 1000;
+		b |= n<<5;
+		[self sendmouse:b];
+		[self sendmouse:0];
+		return;
+	}
 	if(hwheel && fabs(h) > fabs(s)){
 		n = (short)h;
 		if(n == 0)

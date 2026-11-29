@@ -55,7 +55,8 @@ devdraw (macOS)
 
 	With $hwheel set, horizontal swipes are sent too, with
 	both 8 and 16 set, and double taps (smart zoom) with 8,
-	16 and 2 set (macme sets it).
+	16 and 2 set, and shift-scrolls with 8, 16 and 4 set
+	(macme sets it).
 
 	New and resized windows are at least 64x64, so tiny windows
 	(e.g., a one-line 9menu) no longer leave an empty image.
@@ -108,19 +109,23 @@ macme, apdf, aimg (new, prototype)
 	PgDn, Home and End to the client (and scrolling on
 	past an edge of the image, after stopping there, sends
 	pgup or pgdown), sweeps lets B1 sweep rectangles on the
-	image, and zoomtaps sends double taps as zoomtap. apdf shows PDF pages
-	(Next, Prev, PgUp, PgDn, Home, End, Zoom+, Zoom-, and
-	Zoom! to fit the window; pages start fit to the window,
+	image, zoomtaps sends double taps as zoomtap and
+	shift-scrolls as zoomby percent, and send text makes
+	text come to the client as if executed. apdf shows PDF pages
+	(Next, Prev, PgUp, PgDn, Home, End, Z+, Z-, and
+	Z! to fit the window; pages start fit to the window,
 	and gs pages are antialiased; clicks follow links, or
 	go to the previous (B1) or next (B3) page; sweeping with
 	B1 snarfs the text in the rectangle, and Text shows the
 	page text; Get reloads the file and OS opens it with the
 	system viewer, as in aimg; a double tap zooms in and out,
-	as in aimg, and scrolling on past the end or start of a
-	page turns it), aimg shows image files (Zoom+,
-	Zoom-, Zoom!), and aweb shows web pages rendered by a
+	as in aimg, shift-scrolling zooms around the mouse, scrolling
+	on past the end or start of a page turns it, and TOC shows
+	the table of contents, where B3 goes to an entry's page;
+	the zoom commands are Z+, Z- and Z!), aimg shows image files (Z+,
+	Z-, Z!), and aweb shows web pages rendered by a
 	headless Chrome (clicks follow links; Links, Back,
-	Reload, More, Zoom+, Zoom-, and Login to log in to a site
+	Reload, More, Z+, Z-, and Login to log in to a site
 	in a Chrome window, OS to open it in the system browser;
 	cookies are kept in $home/lib/aweb;
 	each window keeps a headless Chrome running while in use, so

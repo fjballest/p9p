@@ -533,7 +533,7 @@ mousethread(void *v)
 	Plumbmsg *pm;
 	Mouse m;
 	char *act;
-	enum { MResize, MMouse, MPlumb, MWarnings, NMALT };
+	enum { MResize, MMouse, MPlumb, MWarnings, MZoom, NMALT };
 	enum { Shift = 5 };
 	static Alt alts[NMALT+1];
 
@@ -553,6 +553,7 @@ mousethread(void *v)
 	alts[MWarnings].op = CHANRCV;
 	if(cplumb == nil)
 		alts[MPlumb].op = CHANNOP;
+	alts[MZoom].v = nil;
 	alts[NMALT].op = CHANEND;
 
 	for(;;){
@@ -560,7 +561,15 @@ mousethread(void *v)
 		flushwarnings();
 		qunlock(&row.lk);
 		flushimage(display, 1);
+		// macme: a pending shift-wheel zoom (see img.c)
+		alts[MZoom].c = imgzoomc();
+		alts[MZoom].op = alts[MZoom].c ? CHANRCV : CHANNOP;
 		switch(alt(alts)){
+		case MZoom:
+			qlock(&row.lk);
+			imgzoomfire();
+			qunlock(&row.lk);
+			break;
 		case MResize:
 			if(getwindow(display, Refnone) < 0)
 				error("attach to window");

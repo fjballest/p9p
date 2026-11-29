@@ -1,9 +1,10 @@
 #!/usr/local/plan9/bin/rc
 # aimg [-s percent] file - show an image in a macme window.
-# Zoom+ and Zoom- in the tag scale it (with ImageMagick's convert),
-# and Zoom! fits it to the window. Get reads the file again, and
+# Z+ and Z- in the tag scale it (with ImageMagick's convert),
+# and Z! fits it to the window. Get reads the file again, and
 # OS opens it with the system's viewer. A double tap zooms in, and
-# another one zooms back out.
+# another one zooms back out; shift-scrolling zooms in or out
+# around the mouse.
 . $PLAN9/lib/acme.rc
 ifs=' 	
 '
@@ -74,11 +75,19 @@ fn event {
 				unzoom=()
 			}
 			show
-		case Zoom+
+		case 'zoomby '*
+			# shift-wheel: $9 is "zoomby percent"
+			unzoom=()
+			s=`{echo $9 $scale | awk '{s = int($3*$2/100); print (s < 1) ? 1 : (s > 1000) ? 1000 : s}'}
+			if(! ~ $s $scale){
+				scale=$s
+				show
+			}
+		case Z+
 			unzoom=()
 			scale=`{expr $scale '*' 5 / 4}
 			show
-		case Zoom-
+		case Z-
 			unzoom=()
 			if(! ~ $scale [0-9] 1[0-9]){
 				scale=`{expr $scale '*' 4 / 5}
@@ -88,7 +97,7 @@ fn event {
 			show
 		case OS
 			osopen
-		case Zoom!
+		case Z!
 			unzoom=()
 			s=`{winread image | awk '{
 				if($3 <= 0 || $4 <= 0){ print '$scale'; exit }
@@ -115,7 +124,7 @@ winname $f
 winctl dumpdir /
 winctl zoomtaps
 unzoom=()
-echo -n ' Get Zoom+ Zoom- Zoom! OS ' | winwrite tag
+echo -n ' Get Z+ Z- Z! OS ' | winwrite tag
 show
 winctl clean
 wineventloop
