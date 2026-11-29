@@ -351,6 +351,10 @@ imgmouse(Window *w, Mouse *m)
 			n = 1;
 		if(n > 30)
 			n = 30;
+		// the rest of a swipe that turned the page would move
+		// the new one: drop it too
+		if(imgbusy(w))
+			return;
 		p = w->imgoff;
 		w->imgoff.x += (m->buttons&1) ? -n*h : n*h;
 		imgclamp(w);
@@ -371,6 +375,10 @@ imgmouse(Window *w, Mouse *m)
 			n = 1;
 		if(n > 30)
 			n = 30;
+		// the rest of a scroll that turned the page would move
+		// the new one away from its top (or end): drop it too
+		if(imgbusy(w))
+			return;
 		p = w->imgoff;
 		imgscroll(w, (m->buttons&8) ? -n*h : n*h);
 		if(eqpt(p, w->imgoff))

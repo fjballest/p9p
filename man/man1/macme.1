@@ -118,7 +118,8 @@ the image written after a
 is shown from its end.
 Until the client writes the image for one of these gestures
 (or for 3 seconds), further gestures, and the rest of the
-scroll that made them, are dropped, so they do not pile up
+scroll that made them (which would move the new image away
+from its top or end), are dropped, so they do not pile up
 while the client is busy.
 The ctl message
 .B send
