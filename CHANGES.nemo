@@ -28,6 +28,11 @@ acme
 
 	$acmedump is the default file for Dump and Load.
 
+	Files under a directory that a link in / points to, within
+	$HOME (e.g., /u -> $HOME/u), are named through the link:
+	/u/x, not /Users/nemo/u/x (also acme's own directory), and
+	commands get that directory in $PWD, so pwd says /u/x.
+
 	Load puts the windows of external commands (those that set
 	dump in their ctl file, like win) back in the column and
 	place they had, once the command sets the same dump string.

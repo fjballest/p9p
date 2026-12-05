@@ -764,6 +764,15 @@ lookfile(Rune *s, int n)
 	Column *c;
 	Text *t;
 
+	Rune *a;
+	int na;
+
+	// nemo: look for it as named through a link in / (see aliasname)
+	if((a = aliasname(s, n, &na)) != nil){
+		w = lookfile(a, na);
+		free(a);
+		return w;
+	}
 	/* avoid terminal slash on directories */
 	if(n>1 && s[n-1] == '/')
 		--n;

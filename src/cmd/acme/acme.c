@@ -170,6 +170,10 @@ threadmain(int argc, char *argv[])
 	bind("/acme/bin", "/bin", MBEFORE);
 */
 	getwd(wdir, sizeof wdir);
+	if((p = aliaspath(wdir)) != nil){	// nemo: /u, not $HOME/u (see aliasname)
+		strecpy(wdir, wdir+sizeof wdir, p);
+		free(p);
+	}
 
 /*
 	if(geninitdraw(nil, derror, fontnames[0], "acme", nil, Refnone) < 0){

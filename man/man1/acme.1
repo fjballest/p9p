@@ -729,6 +729,25 @@ windows.  An example definition is
 .EX
 	fn cd { builtin cd $1 && awd $sysname }
 .EE
+.PP
+File names under a directory that a symbolic link in
+.B /
+points to, if it is within
+.BR $HOME ,
+are shown through the link: with
+.B /u
+linked to
+.BR $HOME/u ,
+.B $HOME/u/x
+is named
+.BR /u/x .
+Commands run with that directory in
+.BR $PWD ,
+so that
+.I pwd
+(as
+.BR "pwd -L" )
+prints it the same way.
 .SS "Applications and guide files
 In the directory
 .B /acme

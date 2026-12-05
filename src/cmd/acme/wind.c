@@ -397,14 +397,124 @@ isguide(Rune *name, int n)
 	return n == 5 || name[n-6] == '/';
 }
 
+// nemo: files under a directory that a link in / points to,
+// within $HOME (e.g., /u -> /Users/nemo/u), are named through
+// the link: /u/x, not /Users/nemo/u/x.
+typedef struct Alias Alias;
+struct Alias
+{
+	char	*real;	// /Users/nemo/u
+	char	*link;	// /u
+};
+static Alias	*aliases;
+static int	naliases;
+static int	aliasdone;
+
+static void
+aliasinit(void)
+{
+	Dir *d;
+	int fd, n, i, nh;
+	char *home, path[1024], real[4096];	// PATH_MAX is at most 4096
+
+	aliasdone = 1;
+	home = getenv("HOME");
+	if(home == nil || home[0] != '/')
+		return;
+	nh = strlen(home);
+	fd = open("/", OREAD);
+	if(fd < 0)
+		return;
+	n = dirreadall(fd, &d);
+	close(fd);
+	for(i=0; i<n; i++){
+		snprint(path, sizeof path, "/%s", d[i].name);
+		if(realpath(path, real) == nil || strcmp(real, path) == 0)
+			continue;
+		if(strncmp(real, home, nh) != 0 || (real[nh] != '/' && real[nh] != 0))
+			continue;
+		aliases = erealloc(aliases, (naliases+1)*sizeof aliases[0]);
+		aliases[naliases].real = estrdup(real);
+		aliases[naliases].link = estrdup(path);
+		naliases++;
+	}
+	free(d);
+}
+
+// name, named through a link in / if it can be (see Alias),
+// or nil
+Rune*
+aliasname(Rune *name, int n, int *np)
+{
+	char *s, *t;
+	Rune *r;
+	int i, l;
+
+	if(!aliasdone)
+		aliasinit();
+	if(naliases == 0 || n == 0 || name[0] != '/')
+		return nil;
+	s = runetobyte(name, n);
+	r = nil;
+	for(i=0; i<naliases; i++){
+		l = strlen(aliases[i].real);
+		if(strncmp(s, aliases[i].real, l) == 0 && (s[l] == '/' || s[l] == 0)){
+			t = smprint("%s%s", aliases[i].link, s+l);
+			r = bytetorune(t, np);
+			free(t);
+			break;
+		}
+	}
+	free(s);
+	return r;
+}
+
+// the same for a path in bytes: a new string, or nil
+char*
+aliaspath(char *s)
+{
+	Rune *r, *a;
+	int n, na;
+	char *t;
+
+	r = bytetorune(s, &n);
+	a = aliasname(r, n, &na);
+	free(r);
+	if(a == nil)
+		return nil;
+	t = runetobyte(a, na);
+	free(a);
+	return t;
+}
+
+// commands see their directory, named through links in /, as
+// $PWD, so pwd (pwd -L) prints /u/x and not /Users/nemo/u/x
+void
+setpwd(char *dir)
+{
+	char *a;
+
+	if(dir == nil)
+		dir = wdir;
+	a = aliaspath(dir);
+	putenv("PWD", a ? a : dir);
+	free(a);
+}
+
 void
 winsetname(Window *w, Rune *name, int n)
 {
 	Text *t;
 	Window *v;
-	int i;
+	int i, na;
+	Rune *a;
 	static Rune Ldotout[] = { '.', 'o', 'u', 't', 0 };
 
+	if((a = aliasname(name, n, &na)) != nil){
+		winsetname(w, a, na);
+		free(a);
+		return;
+	}
 	t = &w->body;
 	if(runeeq(t->file->name, t->file->nname, name, n) == TRUE)
 		return;

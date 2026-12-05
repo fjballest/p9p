@@ -1731,6 +1731,7 @@ runproc(void *argvp)
 	dir = nil;
 	if(rdir != nil)
 		dir = runetobyte(rdir, ndir);
+	setpwd(dir);
 	ret = threadspawnd(sfd, av[0], av, dir);
 	free(dir);
 	if(ret >= 0){
@@ -1790,6 +1791,7 @@ Hard:
 	rcarg[1] = "-c";
 	rcarg[2] = t;
 	rcarg[3] = nil;
+	setpwd(dir);
 	ret = threadspawnd(sfd, rcarg[0], rcarg, dir);
 	unsetenv("acmeaddr");
 	unsetenv("winid");
