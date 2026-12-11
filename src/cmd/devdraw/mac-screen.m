@@ -65,6 +65,7 @@ static ClientImpl macimpl = {
 
 static AppDelegate *myApp = NULL;
 static NSString *appname;	// set by setlabel; see setappname
+static NSImage *appicon;	// glenda, without a name on it
 static void	setappname(NSString*);
 static int hwheel;	// send horizontal swipes too (see scrollWheel)
 
@@ -114,6 +115,7 @@ rpc_shutdown(void)
 
 	d = [[NSData alloc] initWithBytes:glenda_png length:(sizeof glenda_png)];
 	i = [[NSImage alloc] initWithData:d];
+	appicon = i;
 	[NSApp setApplicationIconImage:i];
 	[[NSApp dockTile] display];
 
@@ -383,6 +385,47 @@ rpc_setlabel(Client *client, char *label)
 typedef CFTypeRef (*GetASN)(void);
 typedef OSStatus (*SetInfo)(int, CFTypeRef, CFStringRef, CFStringRef, CFDictionaryRef*);
 
+// nemo: the Dock and command-tab take the app name from the
+// bundle (devdraw), not from setappname; but they show the
+// application icon, so we write the name on it.
+static NSImage*
+labelicon(NSImage *icon, NSString *name)
+{
+	NSSize sz;
+
+	sz = [icon size];
+	return [NSImage imageWithSize:sz flipped:NO drawingHandler:^BOOL(NSRect r){
+		NSDictionary *a;
+		NSFont *f;
+		NSSize ts;
+		NSRect band;
+		CGFloat fs;
+
+		[icon drawInRect:r];
+		fs = r.size.height/6;
+		f = [NSFont boldSystemFontOfSize:fs];
+		a = @{NSFontAttributeName: f};
+		ts = [name sizeWithAttributes:a];
+		if(ts.width > r.size.width*0.9){
+			// shrink long names to fit
+			fs *= r.size.width*0.9/ts.width;
+			f = [NSFont boldSystemFontOfSize:fs];
+			a = @{NSFontAttributeName: f};
+			ts = [name sizeWithAttributes:a];
+		}
+		a = @{NSFontAttributeName: f,
+			NSForegroundColorAttributeName: [NSColor whiteColor]};
+		band = NSMakeRect((r.size.width-ts.width)/2 - fs/3, 0,
+			ts.width + 2*fs/3, ts.height);
+		[[NSColor colorWithCalibratedWhite:0 alpha:0.7] set];
+		[[NSBezierPath bezierPathWithRoundedRect:band
+			xRadius:ts.height/3 yRadius:ts.height/3] fill];
+		[name drawAtPoint:NSMakePoint((r.size.width-ts.width)/2, 0)
+			withAttributes:a];
+		return YES;
+	}];
+}
+
 static void
 setappname(NSString *name)
 {
@@ -399,6 +442,8 @@ setappname(NSString *name)
 		mi = [[NSApp mainMenu] itemAtIndex:0];
 	if(mi != nil)
 		[[mi submenu] setTitle:name];
+	if(appicon != nil)
+		[NSApp setApplicationIconImage:labelicon(appicon, name)];
 	ls = CFBundleGetBundleWithIdentifier(CFSTR("com.apple.LaunchServices"));
 	if(ls == nil)
 		return;
@@ -425,10 +470,8 @@ setappname(NSString *name)
 	@autoreleasepool{
 		NSString *s = [[NSString alloc] initWithUTF8String:label];
 		[self.win setTitle:s];
-		if(client0){
-			[[NSApp dockTile] setBadgeLabel:s];
+		if(client0)
 			setappname(s);
-		}
 	}
 }
 

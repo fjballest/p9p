@@ -88,6 +88,8 @@ devdraw (macOS)
 	set by acme -L) in the Dock, command-tab, the menu bar and
 	Activity Monitor, instead of devdraw. The name is set again
 	once the app ends launching and each time it is activated.
+	As the Dock and command-tab still say devdraw, the name is
+	also written at the bottom of the glenda icon.
 
 libdraw
 	On macOS, runs mac/Devdraw.app's devdraw if it is there
