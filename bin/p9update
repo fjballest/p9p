@@ -12,10 +12,13 @@
 #	src/.../x.c in a dir	built with mkmany: mk x.install there
 #	any other file in src	mk install in the nearest dir with a mkfile
 # Scripts in bin, man pages, and mac/*.app need no building.
-# Files that only differ from git by INSTALL's path rewrite
-# (/usr/local/plan9 -> $PLAN9, e.g. the #! lines of scripts) are
-# restored before pulling, and the files in lib/moveplan9.files are
-# rewritten again after it; any other local change makes it stop.
+# Files that only differ from git in where plan9 is (INSTALL's
+# rewrite of /usr/local/plan9 to $PLAN9, or another path such as
+# /plan9 put there by hand, e.g. in #! lines), and files removed by
+# hand, are restored before pulling, and the files in
+# lib/moveplan9.files are rewritten again after it; any other local
+# change makes it stop. Files not in git that the pull would
+# overwrite are moved to .p9update/ (it says where).
 # With -n, it says what it would do, and does nothing.
 # With -s, it also builds what changed since commit (e.g., HEAD~3,
 # to redo builds that failed).
@@ -61,10 +64,29 @@ cd "$PLAN9" || die "no $PLAN9"
 git rev-parse --git-dir >/dev/null 2>&1 || die "$PLAN9 is not a git clone"
 br=$(git symbolic-ref --short HEAD 2>/dev/null)
 [ "$br" = master ] || die "$PLAN9 is on ${br:-a detached HEAD}, not master"
-# local changes must be just INSTALL's path rewrite
+# whether $1 differs from git only in where plan9 is: each
+# /usr/local/plan9 in git may be any other path there (e.g.,
+# $PLAN9, /plan9 or /u/plan9, from INSTALL or edited by hand)
+onlyroot() {
+	git show "HEAD:$1" 2>/dev/null | perl -e '
+		open(F, "<", $ARGV[0]) or exit 1;
+		@new = <F>;
+		@old = <STDIN>;
+		exit 1 if @old != @new;
+		for($i = 0; $i < @old; $i++){
+			next if $old[$i] eq $new[$i];
+			$re = join("[^\\s\x27\"]+", map { quotemeta } split(m{/usr/local/plan9}, $old[$i], -1));
+			exit 1 if $new[$i] !~ /^$re$/;
+		}
+		exit 0' "$1"
+}
+
+# local changes must be just where plan9 is, or files removed
+# by hand (both are put back before pulling); anything else
+# stops it
 rewritten=
 for f in $(git diff --name-only HEAD --); do
-	if git show "HEAD:$f" 2>/dev/null | /usr/bin/sed "s,/usr/local/plan9,$PLAN9,g" | /usr/bin/cmp -s - "$f"; then
+	if [ ! -e "$f" ] || onlyroot "$f"; then
 		rewritten="$rewritten $f"
 	else
 		die "$f has local changes (git diff $f): commit or undo them"
@@ -81,7 +103,29 @@ fi
 
 old=$(git rev-parse HEAD)
 [ -n "$rewritten" ] && run git checkout -- $rewritten
-run git pull -q --ff-only origin master || die "cannot pull"
+# pull; files not in git that the pull would overwrite (e.g., a
+# file now added to git, or a path renamed) are moved to
+# .p9update/ first, and the pull is tried again
+pull() {
+	echo "% git pull -q --ff-only origin master"
+	[ -n "$n" ] && return 0
+	git pull -q --ff-only origin master 2>.p9update.err && { rm -f .p9update.err; return 0; }
+	in=$(sed -n '/would be overwritten/,/^[^	 ]/s/^[	 ][	 ]*//p' .p9update.err)
+	if [ -z "$in" ]; then
+		cat .p9update.err >&2
+		rm -f .p9update.err
+		return 1
+	fi
+	rm -f .p9update.err
+	save=.p9update/$(date +%Y%m%d%H%M%S)
+	for f in $in; do
+		[ -e "$f" ] || continue
+		mkdir -p "$save/$(dirname "$f")"
+		mv "$f" "$save/$f" && echo "p9update: moved $f to $save/$f"
+	done
+	git pull -q --ff-only origin master
+}
+pull || die "cannot pull"
 new=$(git rev-parse HEAD)
 # redo INSTALL's path rewrite, on the files it rewrites
 if [ -z "$n" ] && [ "$PLAN9" != /usr/local/plan9 ]; then

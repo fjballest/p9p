@@ -161,12 +161,15 @@ mac/Acme.app (new)
 	is titled "Acme name". A profile can set acmeprog=macme.
 
 bin/p9update (new)
-	p9update [-n] [pr ...] merges the given pull requests (with
+	p9update [-n] [-s commit] [pr ...] merges the given pull requests (with
 	gh), pulls master from origin into $PLAN9, and runs mk only
 	where the pulled commits changed sources; when a library
 	changed, it relinks all commands (mk does not notice). Files
-	that only differ by INSTALL's path rewrite are restored
-	before pulling and rewritten after. -n shows what it would do.
+	that only differ in where plan9 is (INSTALL's rewrite, or
+	/plan9 by hand) or were removed by hand are restored before
+	pulling and rewritten after; files not in git that the pull
+	would overwrite are moved to .p9update/. -n shows what it
+	would do, and -s commit builds what changed since commit.
 
 Style
 	Comments added in acme, devdraw, and the new programs use

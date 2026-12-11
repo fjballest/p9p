@@ -297,3 +297,4 @@ state.old
 unix/*.tgz
 y.tab.[ch]
 mac/Devdraw.app/Contents/MacOS/
+.p9update/
