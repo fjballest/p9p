@@ -68,8 +68,8 @@ xfidflush(Xfid *x)
 
 	/* search windows for matching tag */
 	qlock(&row.lk);
-	for(j=0; j<row.ncol; j++){
-		c = row.col[j];
+	for(j=0; j<nallcols(); j++){
+		c = allcol(j);
 		for(i=0; i<c->nw; i++){
 			w = c->w[i];
 			winlock(w, 'E');
@@ -1182,8 +1182,8 @@ xfidindexread(Xfid *x)
 
 	qlock(&row.lk);
 	nmax = 0;
-	for(j=0; j<row.ncol; j++){
-		c = row.col[j];
+	for(j=0; j<nallcols(); j++){
+		c = allcol(j);
 		for(i=0; i<c->nw; i++){
 			w = c->w[i];
 			nmax += Ctlsize + w->tag.file->b.nc*UTFmax + 1;
@@ -1197,8 +1197,8 @@ xfidindexread(Xfid *x)
 		b = emalloc(nmax);
 	r = fbufalloc();
 	n = 0;
-	for(j=0; j<row.ncol; j++){
-		c = row.col[j];
+	for(j=0; j<nallcols(); j++){
+		c = allcol(j);
 		for(i=0; i<c->nw; i++){
 			w = c->w[i];
 			/* only show the currently active window of a set */

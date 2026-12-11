@@ -99,6 +99,11 @@ static Rune LTab[] = { 'T', 'a', 'b', 0 };
 static Rune LUndo[] = { 'U', 'n', 'd', 'o', 0 };
 static Rune LZerox[] = { 'Z', 'e', 'r', 'o', 'x', 0 };
 static Rune LSize[] = { 'S', 'i', 'z', 'e', 0 };
+static Rune LHide[] = { 'H', 'i', 'd', 'e', 0 };
+static Rune LShow[] = { 'S', 'h', 'o', 'w', 0 };
+static void	xhide(Text*, Text*, Text*, int, int, Rune*, int);
+static void	xshow(Text*, Text*, Text*, int, int, Rune*, int);
+static int	showword(Rune*, int);
 
 Exectab exectab[] = {
 	{ LAbort,		doabort,	FALSE,	XXX,		XXX,		},
@@ -122,6 +127,8 @@ Exectab exectab[] = {
 	{ LNew,		new,		FALSE,	XXX,		XXX		},
 	{ LNewcol,	newcol,	FALSE,	XXX,		XXX		},
 	{ LSize,	xsize,	FALSE,	XXX,		XXX		},
+	{ LHide,	xhide,	FALSE,	XXX,		XXX		},
+	{ LShow,	xshow,	FALSE,	XXX,		XXX		},
 	{ LPaste,		paste,	TRUE,	TRUE,	XXX		},
 	{ LPut,		put,		FALSE,	XXX,		XXX		},
 	{ LPutall,		putall,	FALSE,	XXX,		XXX		},
@@ -246,6 +253,11 @@ execute(Text *t, uint aq0, uint aq1, int external, Text *argt)
 		s = findbl(s, n, &n);
 		s = skipbl(s, n, &n);
 		(*e->fn)(t, seltext, argt, e->flag1, e->flag2, s, n);
+		free(r);
+		return;
+	}
+	// nemo: a hidden expression after Show in the row tag shows it
+	if(t->what==Rowtag && showword(r, q1-q0)){
 		free(r);
 		return;
 	}
@@ -483,8 +495,8 @@ undo(Text *et, Text *_0, Text *_1, int flag1, int _2, Rune *_3, int _4)
 	 * Simultaneous changes to other files will be chaotic, however.
 	 */
 	winundo(et->w, flag1);
-	for(i=0; i<row.ncol; i++){
-		c = row.col[i];
+	for(i=0; i<nallcols(); i++){
+		c = allcol(i);
 		for(j=0; j<c->nw; j++){
 			w = c->w[j];
 			if(w == et->w)
@@ -1201,8 +1213,8 @@ putall(Text *et, Text *_0, Text *_1, int _2, int _3, Rune *_4, int _5)
 	USED(_4);
 	USED(_5);
 
-	for(i=0; i<row.ncol; i++){
-		c = row.col[i];
+	for(i=0; i<nallcols(); i++){
+		c = allcol(i);
 		for(j=0; j<c->nw; j++){
 			w = c->w[j];
 			if(w->isscratch || w->isdir || w->body.file->nname==0)
@@ -1239,8 +1251,8 @@ getall(Text *et, Text *_0, Text *_1, int _2, int _3, Rune *_4, int _5)
 	USED(_4);
 	USED(_5);
 
-	for(i=0; i<row.ncol; i++){
-		c = row.col[i];
+	for(i=0; i<nallcols(); i++){
+		c = allcol(i);
 		for(j=0; j<c->nw; j++){
 			w = c->w[j];
 			if(w->isscratch || w->body.file->nname==0)
@@ -1873,4 +1885,383 @@ run(Window *win, char *s, Rune *rdir, int ndir, int newns, char *argaddr, char *
 	arg[0] = c;
 	arg[1] = cpid;
 	threadcreate(runwaittask, arg, STACK);
+}
+
+/*
+ * nemo: Hide re hides (see rowstash) the windows whose file names
+ * match the regular expression re, and adds re to the row tag,
+ * after Show. Show re shows them again (as does executing re
+ * there), and Show shows all. The expressions are the words after
+ * Show in the row tag, up to the first builtin command, so a
+ * dump keeps them, and Load hides their windows again.
+ */
+
+static int
+isblankr(Rune c)
+{
+	return c==' ' || c=='\t' || c=='\n';
+}
+
+// the hidden expressions in the row tag: their ranges go in
+// ex (at most nex), and *qend is where a new one goes.
+// Returns how many there are, or -1 if there is no Show.
+static int
+tagexprs(uint ex[][2], int nex, uint *qend)
+{
+	Text *t;
+	Rune *r;
+	uint i, j, nc;
+	int n, seen;
+
+	t = &row.tag;
+	nc = t->file->b.nc;
+	r = runemalloc(nc+1);
+	bufread(&t->file->b, 0, r, nc);
+	n = 0;
+	seen = FALSE;
+	*qend = nc;
+	for(i=0; i<nc; i=j){
+		while(i<nc && isblankr(r[i]))
+			i++;
+		for(j=i; j<nc && !isblankr(r[j]); j++)
+			;
+		if(i == j)
+			break;
+		if(!seen){
+			if(runeeq(r+i, j-i, LShow, 4)){
+				seen = TRUE;
+				*qend = j;
+			}
+			continue;
+		}
+		if(lookup(r+i, j-i) != nil)
+			break;
+		if(n < nex){
+			ex[n][0] = i;
+			ex[n][1] = j;
+			n++;
+		}
+		*qend = j;
+	}
+	free(r);
+	return seen ? n : -1;
+}
+
+enum { Maxhide = 64 };
+
+// whether e is in the row tag; the index of its range in ex, or -1
+static int
+tagfind(Rune *e, int ne, uint ex[][2], int n)
+{
+	Rune *r;
+	int i, k;
+
+	for(i=0; i<n; i++){
+		k = ex[i][1] - ex[i][0];
+		if(k != ne)
+			continue;
+		r = runemalloc(k+1);
+		bufread(&row.tag.file->b, ex[i][0], r, k);
+		k = runeeq(r, k, e, ne);
+		free(r);
+		if(k)
+			return i;
+	}
+	return -1;
+}
+
+static Rune Lsp[] = { ' ', 'S', 'h', 'o', 'w', 0 };
+static Rune Lspace[] = { ' ', 0 };
+
+static void
+tagadd(Rune *e, int ne)
+{
+	uint ex[Maxhide][2], q;
+	int n;
+	Text *t;
+
+	t = &row.tag;
+	n = tagexprs(ex, Maxhide, &q);
+	if(n >= 0 && tagfind(e, ne, ex, n) >= 0)
+		return;
+	if(n < 0){
+		q = t->file->b.nc;
+		while(q>0 && isblankr(textreadc(t, q-1)))
+			q--;
+		textinsert(t, q, Lsp, 5, TRUE);
+		q += 5;
+	}
+	textinsert(t, q, Lspace, 1, TRUE);
+	textinsert(t, q+1, e, ne, TRUE);
+}
+
+// remove from the row tag the expressions that no hidden
+// window was hidden by, or all of them
+static void
+tagsync(int all)
+{
+	uint ex[Maxhide][2], q;
+	int n, i, j, k, used;
+	Rune *r;
+	Column *c;
+
+	n = tagexprs(ex, Maxhide, &q);
+	for(i=n-1; i>=0; i--){
+		used = FALSE;
+		c = nallcols() > row.ncol ? rowstash() : nil;
+		if(!all && c != nil){
+			k = ex[i][1] - ex[i][0];
+			r = runemalloc(k+1);
+			bufread(&row.tag.file->b, ex[i][0], r, k);
+			for(j=0; j<c->nw && !used; j++)
+				if(c->w[j]->hidexpr && runeeq(c->w[j]->hidexpr,
+				   runestrlen(c->w[j]->hidexpr), r, k))
+					used = TRUE;
+			free(r);
+		}
+		if(!used)
+			textdelete(&row.tag, ex[i][0]-1, ex[i][1], TRUE);
+	}
+}
+
+static int
+namematch(Window *w)
+{
+	Rangeset s;
+	File *f;
+
+	f = w->body.file;
+	if(f->nname == 0)
+		return FALSE;
+	return rxexecute(nil, f->name, 0, f->nname, &s);
+}
+
+// the expression in arg (or the chorded argument), without
+// blanks or the slashes around it; nil if none
+static Rune*
+hidearg(Text *argt, Rune *arg, int narg, int *np)
+{
+	Rune *r, *e;
+	char *a;
+	int n;
+
+	r = nil;
+	if(narg == 0){
+		a = getarg(argt, FALSE, FALSE, &r, &narg);
+		free(a);
+		arg = r;
+	}
+	while(narg>0 && isblankr(arg[0])){
+		arg++;
+		narg--;
+	}
+	while(narg>0 && isblankr(arg[narg-1]))
+		narg--;
+	if(narg>=2 && arg[0]=='/' && arg[narg-1]=='/'){
+		arg++;
+		narg -= 2;
+	}
+	e = nil;
+	n = 0;
+	if(narg > 0){
+		e = runemalloc(narg+1);
+		runemove(e, arg, narg);
+		e[narg] = 0;
+		n = narg;
+	}
+	free(r);
+	*np = n;
+	return e;
+}
+
+static void
+hidewin(Window *w, Rune *e, int ne)
+{
+	Column *c;
+
+	c = w->col;
+	if(c == nil || ishidden(w))
+		return;
+	w->hidecol = c;
+	w->hidey = (double)(w->r.min.y - c->r.min.y)/Dy(c->r);
+	free(w->hidexpr);
+	w->hidexpr = runemalloc(ne+1);
+	runemove(w->hidexpr, e, ne);
+	w->hidexpr[ne] = 0;
+	colclose(c, w, FALSE);
+	coladd(rowstash(), w, nil, -1);
+}
+
+static void
+showwin(Window *w)
+{
+	Column *c;
+	int i, y;
+
+	if(!ishidden(w) || row.ncol == 0)
+		return;
+	c = w->hidecol;
+	for(i=0; i<row.ncol; i++)
+		if(row.col[i] == c)
+			break;
+	if(i == row.ncol)
+		c = row.col[row.ncol-1];
+	y = c->r.min.y + w->hidey*Dy(c->r);
+	colclose(w->col, w, FALSE);
+	coladd(c, w, nil, y);
+	free(w->hidexpr);
+	w->hidexpr = nil;
+}
+
+// show w if it is hidden (e.g., to open its file)
+void
+unhide(Window *w)
+{
+	if(!ishidden(w))
+		return;
+	showwin(w);
+	tagsync(FALSE);
+}
+
+// hide the windows matching e (and say so in the row tag)
+void
+hidexpr(Rune *e, int ne)
+{
+	Window **ws;
+	Column *c;
+	Rune *r;
+	Point p;
+	int i, j, n;
+
+	r = runemalloc(ne+1);
+	runemove(r, e, ne);
+	r[ne] = 0;
+	if(rxcompile(r) == FALSE){
+		free(r);
+		return;
+	}
+	ws = nil;
+	n = 0;
+	for(i=0; i<row.ncol; i++){
+		c = row.col[i];
+		for(j=0; j<c->nw; j++)
+			if(namematch(c->w[j])){
+				ws = erealloc(ws, (n+1)*sizeof ws[0]);
+				ws[n++] = c->w[j];
+			}
+	}
+	p = mouse->xy;
+	for(i=0; i<n; i++)
+		hidewin(ws[i], r, ne);
+	if(n > 0){
+		tagadd(r, ne);
+		moveto(mousectl, p);
+	}
+	free(ws);
+	free(r);
+}
+
+// hide again the windows of the expressions in the row tag
+void
+rowrehide(void)
+{
+	uint ex[Maxhide][2], q;
+	int n, i, k;
+	Rune *r;
+
+	n = tagexprs(ex, Maxhide, &q);
+	for(i=0; i<n; i++){
+		k = ex[i][1] - ex[i][0];
+		r = runemalloc(k+1);
+		bufread(&row.tag.file->b, ex[i][0], r, k);
+		hidexpr(r, k);
+		free(r);
+	}
+}
+
+// show the windows hidden by e (or matching it), or all if e is nil
+static void
+showexpr(Rune *e, int ne)
+{
+	Column *c;
+	Window **ws, *w;
+	Point p;
+	int i, n, re;
+
+	if(nallcols() == row.ncol)
+		return;
+	c = rowstash();
+	re = FALSE;
+	if(e != nil){
+		e[ne] = 0;
+		re = rxcompile(e);
+	}
+	ws = nil;
+	n = 0;
+	for(i=0; i<c->nw; i++){
+		w = c->w[i];
+		if(e == nil
+		|| (w->hidexpr && runeeq(w->hidexpr, runestrlen(w->hidexpr), e, ne))
+		|| (re && namematch(w))){
+			ws = erealloc(ws, (n+1)*sizeof ws[0]);
+			ws[n++] = w;
+		}
+	}
+	p = mouse->xy;
+	for(i=0; i<n; i++)
+		showwin(ws[i]);
+	free(ws);
+	tagsync(e == nil);
+	moveto(mousectl, p);
+}
+
+static int
+showword(Rune *r, int n)
+{
+	uint ex[Maxhide][2], q;
+	int k;
+	Rune *e;
+
+	k = tagexprs(ex, Maxhide, &q);
+	if(k <= 0 || tagfind(r, n, ex, k) < 0)
+		return FALSE;
+	e = runemalloc(n+1);
+	runemove(e, r, n);
+	showexpr(e, n);
+	free(e);
+	return TRUE;
+}
+
+static void
+xhide(Text *et, Text *_0, Text *argt, int _1, int _2, Rune *arg, int narg)
+{
+	Rune *e;
+	int n;
+
+	USED(et);
+	USED(_0);
+	USED(_1);
+	USED(_2);
+	e = hidearg(argt, arg, narg, &n);
+	if(e == nil){
+		warning(nil, "Hide: no expression\n");
+		return;
+	}
+	hidexpr(e, n);
+	free(e);
+}
+
+static void
+xshow(Text *et, Text *_0, Text *argt, int _1, int _2, Rune *arg, int narg)
+{
+	Rune *e;
+	int n;
+
+	USED(et);
+	USED(_0);
+	USED(_1);
+	USED(_2);
+	e = hidearg(argt, arg, narg, &n);
+	showexpr(e, n);
+	free(e);
 }

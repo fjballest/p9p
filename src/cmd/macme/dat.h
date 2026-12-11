@@ -272,6 +272,9 @@ struct Window
 	Range	wrselrange;
 	int		rdselfd;
 	Column	*col;
+	Column	*hidecol;	// nemo: column it was in, if hidden (see Hide)
+	double	hidey;	// and where in it
+	Rune	*hidexpr;	// the expression that hid it
 	Xfid		*eventx;
 	char		*events;
 	int		nevents;
@@ -306,6 +309,13 @@ void	wintype(Window*, Text*, Rune);
 void	winundo(Window*, int);
 void	winsetname(Window*, Rune*, int);
 int	isguide(Rune*, int);
+int	nallcols(void);
+Column*	allcol(int);
+Column*	rowstash(void);
+int	ishidden(Window*);
+void	hidexpr(Rune*, int);
+void	rowrehide(void);
+void	unhide(Window*);
 Rune*	aliasname(Rune*, int, int*);
 char*	aliaspath(char*);
 void	setpwd(char*);

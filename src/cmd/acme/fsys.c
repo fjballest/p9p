@@ -623,8 +623,8 @@ fsysread(Xfid *x, Fid *f)
 			qlock(&row.lk);
 			nids = 0;
 			ids = nil;
-			for(j=0; j<row.ncol; j++){
-				c = row.col[j];
+			for(j=0; j<nallcols(); j++){
+				c = allcol(j);
 				for(k=0; k<c->nw; k++){
 					ids = realloc(ids, (nids+1)*sizeof(int));
 					ids[nids++] = c->w[k]->id;

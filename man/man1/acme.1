@@ -347,6 +347,27 @@ command would be typed in a tag; longer commands may be prepared in a
 scratch window and executed, with
 .B Edit
 itself in the current window, using the 2-1 chord described below.
+An added command,
+.BI H/ regexp /\fR,
+hides windows as
+.B Hide
+does.
+.TP
+.B Hide
+Hide the windows whose file names match the regular expression
+given as argument (with or without slashes around it): they leave
+the screen completely, but keep working (their files and programs
+are not touched), and the expression is added to the top tag,
+after
+.BR Show .
+Opening the file of a hidden window shows it again.
+The expressions after
+.B Show
+(up to the next built-in command) are kept by
+.BR Dump ,
+and
+.B Load
+hides their windows again.
 .TP
 .B Exit
 Exit
@@ -482,6 +503,14 @@ Complement of
 .B Send
 Append selected text or snarf buffer to end of body; used mainly with
 .IR win .
+.TP
+.B Show
+With an argument, show the windows hidden by that expression
+(or matching it), back where they were; executing one of the
+expressions after
+.B Show
+in the top tag does the same.
+With no argument, show all hidden windows.
 .TP
 .B Snarf
 Place selected text in snarf buffer.

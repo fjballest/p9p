@@ -28,6 +28,12 @@ acme
 
 	$acmedump is the default file for Dump and Load.
 
+	Hide re hides the windows whose names match re (off the
+	screen, still working) and lists re after Show in the row
+	tag; Show re (or executing re there) shows them again, and
+	Show shows all. Edit H/re/ is Hide re. Dump keeps them, and
+	Load hides them again.
+
 	Files under a directory that a link in / points to, within
 	$HOME (e.g., /u -> $HOME/u), are named through the link:
 	/u/x, not /Users/nemo/u/x (also acme's own directory), and

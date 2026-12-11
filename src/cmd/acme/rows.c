@@ -19,6 +19,8 @@ static Rune Lcolhdr[] = {
 	'P', 'u', 't', 'a', 'l', 'l', ' ',
 	'D', 'u', 'm', 'p', ' ',
 	'S', 'i', 'z', 'e', ' ',
+	'H', 'i', 'd', 'e', ' ',
+	'S', 'h', 'o', 'w', ' ',
 	'E', 'x', 'i', 't', ' ',
 	0
 };
@@ -44,7 +46,7 @@ rowinit(Row *row, Rectangle r)
 	r1.min.y = r1.max.y;
 	r1.max.y += Border;
 	draw(screen, r1, display->black, nil, ZP);
-	textinsert(t, 0, Lcolhdr, 29, TRUE);
+	textinsert(t, 0, Lcolhdr, 39, TRUE);
 	textsetselect(t, t->file->b.nc, t->file->b.nc);
 }
 
@@ -473,8 +475,8 @@ rowclean(Row *row)
 	int i;
 
 	clean = TRUE;
-	for(i=0; i<row->ncol; i++)
-		clean &= colclean(row->col[i]);
+	for(i=0; i<nallcols(); i++)
+		clean &= colclean(allcol(i));
 	return clean;
 }
 
@@ -490,7 +492,8 @@ colwid(Column *c)
 static void
 rowdump1(Row *row, Biobuf *b)
 {
-	int i, j, m, n, start, dumped;
+	int i, j, m, n, start, dumped, ci;
+	double pct;
 	vlong x, tot;
 	uint q0, q1;
 	char *buf, *a, *fontname, *fontfmt, *fontnamelo, *fontnamehi;
@@ -520,8 +523,8 @@ rowdump1(Row *row, Biobuf *b)
 		else
 			Bputc(b, ' ');
 	}
-	for(i=0; i<row->ncol; i++){
-		c = row->col[i];
+	for(i=0; i<nallcols(); i++){
+		c = allcol(i);
 		for(j=0; j<c->nw; j++)
 			c->w[j]->body.file->dumpid = 0;
 	}
@@ -540,11 +543,22 @@ rowdump1(Row *row, Biobuf *b)
 			n++;
 		Bprint(b, "%c%11d %.*S\n", c->hidden ? 'C' : 'c', i, n, r);
 	}
-	for(i=0; i<row->ncol; i++){
-		c = row->col[i];
+	for(i=0; i<nallcols(); i++){
+		c = allcol(i);
 		for(j=0; j<c->nw; j++){
 			w = c->w[j];
 			wincommit(w, &w->tag);
+			// hidden windows are dumped in the column they were in
+			ci = i;
+			pct = 100.0*(w->r.min.y-c->r.min.y)/Dy(c->r);
+			if(ishidden(w)){
+				for(ci=0; ci<row->ncol; ci++)
+					if(row->col[ci] == w->hidecol)
+						break;
+				if(ci == row->ncol)
+					ci = row->ncol-1;
+				pct = 100.0*w->hidey;
+			}
 			t = &w->body;
 			/* windows owned by others get special treatment */
 			if(w->nopen[QWevent] > 0)
@@ -576,29 +590,29 @@ rowdump1(Row *row, Biobuf *b)
 				a = emalloc(1);
 			if(t->file->dumpid){
 				dumped = FALSE;
-				Bprint(b, "x%11d %11d %11d %11d %11.7f %s\n", i, t->file->dumpid,
+				Bprint(b, "x%11d %11d %11d %11d %11.7f %s\n", ci, t->file->dumpid,
 					w->body.q0, w->body.q1,
-					100.0*(w->r.min.y-c->r.min.y)/Dy(c->r),
+					pct,
 					fontname);
 			}else if(w->dumpstr){
 				dumped = FALSE;
-				Bprint(b, "e%11d %11d %11d %11d %11.7f %s\n", i, t->file->dumpid,
+				Bprint(b, "e%11d %11d %11d %11d %11.7f %s\n", ci, t->file->dumpid,
 					0, 0,
-					100.0*(w->r.min.y-c->r.min.y)/Dy(c->r),
+					pct,
 					fontname);
 			}else if((w->dirty==FALSE && access(a, 0)==0) || w->isdir){
 				dumped = FALSE;
 				t->file->dumpid = w->id;
-				Bprint(b, "f%11d %11d %11d %11d %11.7f %s\n", i, w->id,
+				Bprint(b, "f%11d %11d %11d %11d %11.7f %s\n", ci, w->id,
 					w->body.q0, w->body.q1,
-					100.0*(w->r.min.y-c->r.min.y)/Dy(c->r),
+					pct,
 					fontname);
 			}else{
 				dumped = TRUE;
 				t->file->dumpid = w->id;
-				Bprint(b, "F%11d %11d %11d %11d %11.7f %11d %s\n", i, j,
+				Bprint(b, "F%11d %11d %11d %11d %11.7f %11d %s\n", ci, j,
 					w->body.q0, w->body.q1,
-					100.0*(w->r.min.y-c->r.min.y)/Dy(c->r),
+					pct,
 					w->body.file->b.nc, fontname);
 			}
 			free(fontname);
@@ -1110,6 +1124,7 @@ Nextline:
 				row->col[i]->savew = Dx(row->col[i]->r);
 		rowlayout(row);
 	}
+	rowrehide();
 	return TRUE;
 
 Rescue2:
@@ -1126,9 +1141,55 @@ allwindows(void (*f)(Window*, void*), void *arg)
 	int i, j;
 	Column *c;
 
-	for(i=0; i<row.ncol; i++){
-		c = row.col[i];
+	for(i=0; i<nallcols(); i++){
+		c = allcol(i);
 		for(j=0; j<c->nw; j++)
 			(*f)(c->w[j], arg);
 	}
+}
+
+// nemo: hidden windows (see Hide in exec.c) are kept in a column
+// that is not in row.col and lies off the screen to the right, so
+// they keep working (and drawing, clipped away) but are not seen.
+static Column	*stashcol;
+
+int
+nallcols(void)
+{
+	return row.ncol + (stashcol != nil);
+}
+
+// columns 0 to nallcols()-1: row.col, then the hidden one
+Column*
+allcol(int i)
+{
+	if(i < row.ncol)
+		return row.col[i];
+	return stashcol;
+}
+
+int
+ishidden(Window *w)
+{
+	return w->col != nil && w->col == stashcol;
+}
+
+// the column for hidden windows, made if needed
+Column*
+rowstash(void)
+{
+	Rectangle r;
+
+	if(stashcol == nil){
+		r = row.r;
+		r.min.y = row.tag.fr.r.max.y+Border;
+		r.min.x = screen->r.max.x + 1000;
+		r.max.x = r.min.x + (row.ncol > 0 ? Dx(row.r)/row.ncol : Dx(row.r));
+		stashcol = emalloc(sizeof(Column));
+		colinit(stashcol, r);
+		incref(&reffont.ref);
+		stashcol->row = &row;
+		stashcol->tag.row = &row;
+	}
+	return stashcol;
 }

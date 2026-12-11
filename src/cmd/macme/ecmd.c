@@ -1247,6 +1247,15 @@ filematch(File *f, String *r)
 	return match;
 }
 
+// nemo: H/re/ hides the windows whose names match re (see Hide)
+int
+H_cmd(Text *t, Cmd *cp)
+{
+	USED(t);
+	hidexpr(cp->re->r, cp->re->n);
+	return TRUE;
+}
+
 Address
 charaddr(long l, Address addr, int sign)
 {

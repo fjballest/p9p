@@ -85,6 +85,7 @@ int	k_cmd(Text*, Cmd*), m_cmd(Text*, Cmd*), n_cmd(Text*, Cmd*);
 int	p_cmd(Text*, Cmd*);
 int	s_cmd(Text*, Cmd*), u_cmd(Text*, Cmd*), w_cmd(Text*, Cmd*);
 int	x_cmd(Text*, Cmd*), X_cmd(Text*, Cmd*), pipe_cmd(Text*, Cmd*);
+int	H_cmd(Text*, Cmd*);
 int	eq_cmd(Text*, Cmd*);
 
 String	*allocstring(int);

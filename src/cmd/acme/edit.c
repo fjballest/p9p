@@ -41,6 +41,7 @@ struct cmdtab cmdtab[]={
 	'D',	0,	0,	0,	0,	aNo,	0,	linex,	D_cmd,
 	'X',	0,	1,	0,	'f',	aNo,	0,	0,	X_cmd,
 	'Y',	0,	1,	0,	'f',	aNo,	0,	0,	X_cmd,
+	'H',	0,	1,	0,	0,	aNo,	0,	0,	H_cmd,
 	'<',	0,	0,	0,	0,	aDot,	0,	linex,	pipe_cmd,
 	'|',	0,	0,	0,	0,	aDot,	0,	linex,	pipe_cmd,
 	'>',	0,	0,	0,	0,	aDot,	0,	linex,	pipe_cmd,

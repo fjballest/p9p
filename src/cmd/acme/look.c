@@ -776,8 +776,8 @@ lookfile(Rune *s, int n)
 	/* avoid terminal slash on directories */
 	if(n>1 && s[n-1] == '/')
 		--n;
-	for(j=0; j<row.ncol; j++){
-		c = row.col[j];
+	for(j=0; j<nallcols(); j++){
+		c = allcol(j);
 		for(i=0; i<c->nw; i++){
 			w = c->w[i];
 			t = &w->body;
@@ -801,8 +801,8 @@ lookid(int id, int dump)
 	Window *w;
 	Column *c;
 
-	for(j=0; j<row.ncol; j++){
-		c = row.col[j];
+	for(j=0; j<nallcols(); j++){
+		c = allcol(j);
 		for(i=0; i<c->nw; i++){
 			w = c->w[i];
 			if(dump && w->dumpid == id)
@@ -855,6 +855,7 @@ openfile(Text *t, Expand *e)
 		}
 	}
 	if(w){
+		unhide(w);	// nemo: see Hide
 		t = &w->body;
 		if(!t->col->safe && t->fr.maxlines==0) /* window is obscured by full-column window */
 			colgrow(t->col, t->col->w[0], 1);
