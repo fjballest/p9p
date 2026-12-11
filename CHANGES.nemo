@@ -85,19 +85,15 @@ devdraw (macOS)
 	The Dock icon is spaceglenda, as in the mac/*.app bundles.
 
 	The app is named after the window label (e.g., Acme fdp, as
-	set by acme -L) in the Dock, command-tab, the menu bar and
-	Activity Monitor, instead of devdraw. The name is set again
-	once the app ends launching and each time it is activated.
-	As the Dock and command-tab still say devdraw, the name is
-	also written at the bottom of the glenda icon.
+	set by acme -L) in the menu bar and Activity Monitor, instead
+	of devdraw. The name is set again once the app ends launching
+	and each time it is activated. The Dock and command-tab still
+	say devdraw (the bundle name), so the label is also written
+	at the bottom of the glenda icon.
 
 libdraw
 	On macOS, runs mac/Devdraw.app's devdraw if it is there
 	and $DEVDRAW is not set.
-	With a label (by default, the program name), it runs it
-	from ~/Library/Caches/plan9/label.app, a bundle named after
-	the label (made as needed, with a link to that devdraw),
-	because the Dock and command-tab use the bundle name.
 
 	Programs using event(3) exit with status "hangup", not
 	success, when the window is closed.

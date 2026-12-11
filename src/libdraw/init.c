@@ -264,7 +264,7 @@ _initdisplay(void (*error)(Display*, char*), char *label)
 	}
 
 	if(_displaymux(disp) < 0
-	|| _displayconnect(disp, label) < 0
+	|| _displayconnect(disp) < 0
 	|| _displayinit(disp, label, winsize) < 0)
 		goto Error3;
 	if(0){
