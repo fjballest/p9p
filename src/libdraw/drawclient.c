@@ -218,7 +218,7 @@ getfile(char *f, int *np)
 
 // s with the string for key set to v
 static char*
-setkey(char *s, char *key, char *v)
+setplistkey(char *s, char *key, char *v)
 {
 	char *k, *e, *t;
 
@@ -245,8 +245,8 @@ putplist(char *to, char *from, char *name)
 		if(!isalnum((uchar)*p) && *p != '.')
 			*p = '-';
 	s = getfile(from, &n);
-	s = setkey(s, "<key>CFBundleName</key>", name);
-	s = setkey(s, "<key>CFBundleIdentifier</key>", id);
+	s = setplistkey(s, "<key>CFBundleName</key>", name);
+	s = setplistkey(s, "<key>CFBundleIdentifier</key>", id);
 	free(id);
 	n = s ? putfile(to, s, strlen(s), 0644) : -1;
 	free(s);
