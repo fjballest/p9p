@@ -363,6 +363,44 @@ rpc_setlabel(Client *client, char *label)
 	});
 }
 
+// nemo: the name shown for the app in the Dock, command-tab,
+// the menu bar and Activity Monitor, instead of devdraw.
+// There is no public call for this; Chromium does the same
+// (SetProcessName in base/mac) with these LaunchServices calls.
+typedef CFTypeRef (*GetASN)(void);
+typedef OSStatus (*SetInfo)(int, CFTypeRef, CFStringRef, CFStringRef, CFDictionaryRef*);
+
+static void
+setappname(NSString *name)
+{
+	CFBundleRef ls;
+	GetASN getasn;
+	SetInfo setinfo;
+	CFStringRef *key;
+	CFTypeRef asn;
+	NSMenuItem *mi;
+
+	mi = [[NSApp mainMenu] itemAtIndex:0];
+	if(mi != nil)
+		[[mi submenu] setTitle:name];
+	ls = CFBundleGetBundleWithIdentifier(CFSTR("com.apple.LaunchServices"));
+	if(ls == nil)
+		return;
+	getasn = (GetASN)CFBundleGetFunctionPointerForName(ls,
+		CFSTR("_LSGetCurrentApplicationASN"));
+	setinfo = (SetInfo)CFBundleGetFunctionPointerForName(ls,
+		CFSTR("_LSSetApplicationInformationItem"));
+	key = (CFStringRef*)CFBundleGetDataPointerForName(ls,
+		CFSTR("_kLSDisplayNameKey"));
+	if(getasn == nil || setinfo == nil || key == nil || *key == nil)
+		return;
+	asn = getasn();
+	if(asn == nil)
+		return;
+	// -2 is kLSDefaultSessionID
+	setinfo(-2, asn, *key, (__bridge CFStringRef)name, nil);
+}
+
 - (void)setlabel:(char*)label {
 	LOG(@"setlabel(%s)", label);
 	if(label == nil)
@@ -371,8 +409,10 @@ rpc_setlabel(Client *client, char *label)
 	@autoreleasepool{
 		NSString *s = [[NSString alloc] initWithUTF8String:label];
 		[self.win setTitle:s];
-		if(client0)
+		if(client0){
 			[[NSApp dockTile] setBadgeLabel:s];
+			setappname(s);
+		}
 	}
 }
 

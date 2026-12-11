@@ -73,6 +73,10 @@ devdraw (macOS)
 
 	The Dock icon is spaceglenda, as in the mac/*.app bundles.
 
+	The app is named after the window label (e.g., Acme fdp, as
+	set by acme -L) in the Dock, command-tab, the menu bar and
+	Activity Monitor, instead of devdraw.
+
 libdraw
 	On macOS, runs mac/Devdraw.app's devdraw if it is there
 	and $DEVDRAW is not set.
