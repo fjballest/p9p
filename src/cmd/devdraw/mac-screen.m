@@ -64,6 +64,8 @@ static ClientImpl macimpl = {
 @end
 
 static AppDelegate *myApp = NULL;
+static NSString *appname;	// set by setlabel; see setappname
+static void	setappname(NSString*);
 static int hwheel;	// send horizontal swipes too (see scrollWheel)
 
 void
@@ -115,7 +117,18 @@ rpc_shutdown(void)
 	[NSApp setApplicationIconImage:i];
 	[[NSApp dockTile] display];
 
+	// a label set before launching ended got lost
+	if(appname != nil)
+		setappname(appname);
 	gfx_started();
+}
+
+// nemo: LaunchServices may forget the name (eg., after the
+// Dock restarts); set it again each time we are activated.
+- (void)applicationDidBecomeActive:(NSNotification*)n
+{
+	if(appname != nil)
+		setappname(appname);
 }
 
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)theApplication {
@@ -380,7 +393,10 @@ setappname(NSString *name)
 	CFTypeRef asn;
 	NSMenuItem *mi;
 
-	mi = [[NSApp mainMenu] itemAtIndex:0];
+	appname = name;
+	mi = nil;
+	if([[NSApp mainMenu] numberOfItems] > 0)
+		mi = [[NSApp mainMenu] itemAtIndex:0];
 	if(mi != nil)
 		[[mi submenu] setTitle:name];
 	ls = CFBundleGetBundleWithIdentifier(CFSTR("com.apple.LaunchServices"));
