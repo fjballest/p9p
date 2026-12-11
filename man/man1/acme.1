@@ -69,6 +69,17 @@ command (q.v.),
 and subsequent
 .I file
 names are ignored.
+The row tag is taken from the dump, but the command names
+before
+.B Newcol
+are those of commands running now,
+.B Hide
+and
+.B Show
+are added if missing,
+and expressions after
+.B Show
+that hide no window are dropped.
 Plain files display as text; directories display as columnated lists of the
 names of their components, as in
 .B "ls -p directory|mc

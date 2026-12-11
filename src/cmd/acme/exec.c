@@ -2168,6 +2168,7 @@ rowrehide(void)
 	uint ex[Maxhide][2], q;
 	int n, i, k;
 	Rune *r;
+	Column *c;
 
 	n = tagexprs(ex, Maxhide, &q);
 	for(i=0; i<n; i++){
@@ -2177,6 +2178,14 @@ rowrehide(void)
 		hidexpr(r, k);
 		free(r);
 	}
+	// and those of windows still hidden; drop the rest
+	if(nallcols() > row.ncol){
+		c = rowstash();
+		for(i=0; i<c->nw; i++)
+			if(c->w[i]->hidexpr)
+				tagadd(c->w[i]->hidexpr, runestrlen(c->w[i]->hidexpr));
+	}
+	tagsync(FALSE);
 }
 
 // show the windows hidden by e (or matching it), or all if e is nil

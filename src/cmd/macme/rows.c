@@ -1018,6 +1018,7 @@ rowload(Row *row, char *file, int initing)
 			textdelete(&row->tag, 0, row->tag.file->b.nc, TRUE);
 			textinsert(&row->tag, 0, r, nr, TRUE);
 			free(r);
+			rowfixtag(row);
 			break;
 		default:
 			done = 1;
@@ -1219,6 +1220,72 @@ allwindows(void (*f)(Window*, void*), void *arg)
 // that is not in row.col and lies off the screen to the right, so
 // they keep working (and drawing, clipped away) but are not seen.
 static Column	*stashcol;
+
+static int
+tagword(Rune *r, int nr, int i, int *jp)
+{
+	int j;
+
+	while(i<nr && (r[i]==' ' || r[i]=='\t' || r[i]=='\n'))
+		i++;
+	for(j=i; j<nr && r[j]!=' ' && r[j]!='\t' && r[j]!='\n'; j++)
+		;
+	*jp = j;
+	return i;
+}
+
+// nemo: a loaded row tag shows the commands of an old acme
+// before Newcol: put those running now there instead, and make
+// sure it has Hide and Show (after Size, if it is there).
+void
+rowfixtag(Row *row)
+{
+	static Rune Lnewcol[] = { 'N', 'e', 'w', 'c', 'o', 'l', 0 };
+	static Rune Lsize[] = { 'S', 'i', 'z', 'e', 0 };
+	static Rune Lhide[] = { 'H', 'i', 'd', 'e', 0 };
+	static Rune Lshow[] = { 'S', 'h', 'o', 'w', 0 };
+	static Rune Lhideshow[] = { ' ', 'H', 'i', 'd', 'e', ' ', 'S', 'h', 'o', 'w', 0 };
+	static Rune Lhidesp[] = { 'H', 'i', 'd', 'e', ' ', 0 };
+	Text *t;
+	Rune *r;
+	Command *c;
+	int nr, i, j, newcol, size, hide, show;
+
+	t = &row->tag;
+	nr = t->file->b.nc;
+	r = runemalloc(nr+1);
+	bufread(&t->file->b, 0, r, nr);
+	newcol = size = hide = show = -1;
+	for(i=0; i<nr; i=j){
+		i = tagword(r, nr, i, &j);
+		if(i == j)
+			break;
+		if(newcol<0 && runeeq(r+i, j-i, Lnewcol, 6))
+			newcol = i;
+		if(size<0 && runeeq(r+i, j-i, Lsize, 4))
+			size = j;
+		if(hide<0 && runeeq(r+i, j-i, Lhide, 4))
+			hide = i;
+		if(show<0 && runeeq(r+i, j-i, Lshow, 4))
+			show = i;
+	}
+	free(r);
+	// from the end, so the positions found stay good
+	if(show < 0){
+		if(size < 0){
+			size = nr;
+			while(size>0 && (textreadc(t, size-1)==' ' || textreadc(t, size-1)=='\n'))
+				size--;
+		}
+		textinsert(t, size, Lhideshow, 10, TRUE);
+	}else if(hide < 0)
+		textinsert(t, show, Lhidesp, 5, TRUE);
+	if(newcol > 0)
+		textdelete(t, 0, newcol, TRUE);
+	for(c=command; c; c=c->next)
+		textinsert(t, 0, c->name, c->nname, TRUE);
+	textsetselect(t, 0, 0);
+}
 
 int
 nallcols(void)

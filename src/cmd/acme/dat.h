@@ -292,6 +292,7 @@ void	winundo(Window*, int);
 void	winsetname(Window*, Rune*, int);
 int	isguide(Rune*, int);
 int	nallcols(void);
+void	rowfixtag(Row*);
 Column*	allcol(int);
 Column*	rowstash(void);
 int	ishidden(Window*);
@@ -596,6 +597,7 @@ enum
 
 extern Channel	*cplumb;		/* chan(Plumbmsg*) */
 extern Channel	*cwait;		/* chan(Waitmsg) */
+extern Command	*command;	/* running commands */
 extern Channel	*ccommand;	/* chan(Command*) */
 extern Channel	*ckill;		/* chan(Rune*) */
 extern Channel	*cxfidalloc;	/* chan(Xfid*) */
