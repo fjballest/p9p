@@ -92,6 +92,10 @@ devdraw (macOS)
 libdraw
 	On macOS, runs mac/Devdraw.app's devdraw if it is there
 	and $DEVDRAW is not set.
+	With a label (by default, the program name), it runs it
+	from ~/Library/Caches/plan9/label.app, a bundle named after
+	the label (made as needed, with a link to that devdraw),
+	because the Dock and command-tab use the bundle name.
 
 	Programs using event(3) exit with status "hangup", not
 	success, when the window is closed.

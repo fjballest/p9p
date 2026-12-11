@@ -2,6 +2,8 @@
 
 #include <u.h>
 #include <sys/select.h>
+#include <sys/stat.h>
+#include <stdio.h>
 #include <libc.h>
 #include <draw.h>
 #include <mouse.h>
@@ -18,10 +20,10 @@ static int	drawnbrecv(Mux *mux, void**);
 static int	drawsend(Mux *mux, void *vmsg);
 static int	drawsettag(Mux *mux, void *vmsg, uint tag);
 static int canreadfd(int);
-static char*	devdrawpath(void);
+static char*	devdrawpath(char*);
 
 int
-_displayconnect(Display *d)
+_displayconnect(Display *d, char *label)
 {
 	int pid, p[2], fd, nbuf, n;
 	char *wsysid, *ns, *addr, *id;
@@ -124,7 +126,7 @@ _displayconnect(Display *d)
 		putenv("NOLIBTHREADDAEMONIZE", "1");
 		devdraw = getenv("DEVDRAW");
 		if(devdraw == nil)
-			devdraw = devdrawpath();
+			devdraw = devdrawpath(label);
 		if(argv0 == nil)
 			argv0 = devdraw;
 		execl(devdraw, argv0, argv0, "(devdraw)", nil);
@@ -139,17 +141,195 @@ _displayconnect(Display *d)
 // (see the devdraw mkfile), so that the Dock knows its icon: a
 // devdraw without a bundle vanishes from the Dock and from
 // command-tab when the Dock restarts.
-static char*
-devdrawpath(void)
-{
+// nemo: the Dock and command-tab name the app after the bundle,
+// so with a label, run it from a bundle named after the label,
+// made as needed in ~/Library/Caches/plan9.
 #ifdef __APPLE__
+static int
+samefile(char *a, char *b)
+{
+	Dir *da, *db;
+	int r;
+
+	da = dirstat(a);
+	db = dirstat(b);
+	r = da && db && da->qid.path == db->qid.path && da->dev == db->dev;
+	free(da);
+	free(db);
+	return r;
+}
+
+static void
+mkdirs(char *d)
+{
 	char *p;
 
+	for(p=d+1; *p; p++)
+		if(*p == '/'){
+			*p = 0;
+			mkdir(d, 0755);
+			*p = '/';
+		}
+	mkdir(d, 0755);
+}
+
+// write to a temporary file and rename it as to, so that
+// others starting at the same time never see half of it
+static int
+putfile(char *to, char *s, int n, int mode)
+{
+	char tmp[1024];
+	int fd;
+
+	snprint(tmp, sizeof tmp, "%s.%d", to, getpid());
+	if((fd = create(tmp, OWRITE, mode)) < 0)
+		return -1;
+	if(write(fd, s, n) != n || rename(tmp, to) < 0){
+		close(fd);
+		remove(tmp);
+		return -1;
+	}
+	close(fd);
+	return 0;
+}
+
+static char*
+getfile(char *f, int *np)
+{
+	char *s;
+	int fd, n;
+	Dir *d;
+
+	if((fd = open(f, OREAD)) < 0)
+		return nil;
+	s = nil;
+	if((d = dirfstat(fd)) != nil && (s = mallocz(d->length+1, 1)) != nil){
+		n = readn(fd, s, d->length);
+		if(n < 0){
+			free(s);
+			s = nil;
+		}
+		*np = n;
+	}
+	free(d);
+	close(fd);
+	return s;
+}
+
+// s with the string for key set to v
+static char*
+setkey(char *s, char *key, char *v)
+{
+	char *k, *e, *t;
+
+	if(s == nil || (k = strstr(s, key)) == nil)
+		return s;
+	if((k = strstr(k, "<string>")) == nil || (e = strstr(k, "</string>")) == nil)
+		return s;
+	k += strlen("<string>");
+	t = smprint("%.*s%s%s", (int)(k-s), s, v, e);
+	free(s);
+	return t;
+}
+
+// Info.plist from the one in Devdraw.app, named name
+static int
+putplist(char *to, char *from, char *name)
+{
+	char *s, *id, *p;
+	int n;
+
+	if((id = smprint("com.lsub.devdraw.%s", name)) == nil)
+		return -1;
+	for(p=id; *p; p++)
+		if(!isalnum((uchar)*p) && *p != '.')
+			*p = '-';
+	s = getfile(from, &n);
+	s = setkey(s, "<key>CFBundleName</key>", name);
+	s = setkey(s, "<key>CFBundleIdentifier</key>", id);
+	free(id);
+	n = s ? putfile(to, s, strlen(s), 0644) : -1;
+	free(s);
+	return n;
+}
+
+// the devdraw in a link to it or a copy of it
+static int
+putexe(char *to, char *dd)
+{
+	char tmp[1024], *s;
+	int n;
+
+	snprint(tmp, sizeof tmp, "%s.%d", to, getpid());
+	if(link(dd, tmp) == 0){
+		if(rename(tmp, to) == 0)
+			return 0;
+		remove(tmp);
+		return -1;
+	}
+	if((s = getfile(dd, &n)) == nil)
+		return -1;
+	n = putfile(to, s, n, 0755);
+	free(s);
+	return n;
+}
+
+static char*
+labelapp(char *dd, char *label)
+{
+	static char exe[1024];
+	char app[1024], f[1024], g[1024], *home, *name, *p;
+
+	home = getenv("HOME");
+	if(label == nil || home == nil)
+		return nil;
+	if((p = strrchr(label, '/')) != nil)
+		label = p+1;	// eg., argv0 as the label
+	if(*label == 0)
+		return nil;
+	if((name = strdup(label)) == nil)
+		return nil;
+	for(p=name; *p; p++)
+		if(strchr("/<>&", *p) != nil || (uchar)*p < ' ')
+			*p = '_';
+	snprint(app, sizeof app, "%s/Library/Caches/plan9/%s.app", home, name);
+	snprint(exe, sizeof exe, "%s/Contents/MacOS/devdraw", app);
+	if(samefile(exe, dd)){
+		free(name);
+		return exe;
+	}
+	snprint(f, sizeof f, "%s/Contents/MacOS", app);
+	mkdirs(f);
+	snprint(f, sizeof f, "%s/Contents/Resources", app);
+	snprint(g, sizeof g, "%s/mac/Devdraw.app/Contents/Resources",
+		get9root());
+	symlink(g, f);
+	snprint(f, sizeof f, "%s/Contents/Info.plist", app);
+	snprint(g, sizeof g, "%s/mac/Devdraw.app/Contents/Info.plist",
+		get9root());
+	p = exe;
+	if(putplist(f, g, name) < 0 || putexe(exe, dd) < 0)
+		p = nil;
+	free(name);
+	return p;
+}
+#endif
+
+static char*
+devdrawpath(char *label)
+{
+#ifdef __APPLE__
+	char *p, *l;
+
 	p = smprint("%s/mac/Devdraw.app/Contents/MacOS/devdraw", get9root());
-	if(p != nil && access(p, AEXEC) == 0)
+	if(p != nil && access(p, AEXEC) == 0){
+		if((l = labelapp(p, label)) != nil)
+			return l;
 		return p;
+	}
 	free(p);
 #endif
+	USED(label);
 	return "devdraw";
 }
 
