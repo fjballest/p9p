@@ -51,20 +51,16 @@ fn conf {
 	}
 }
 
-# the nearest dir with an index, or else with .git, or else this one
+# the nearest dir with an index or .git, or else this one:
+# an index above a git tree is not for it.
 fn findroot {
 	root=()
-	gitroot=()
 	d=$1
 	while(~ $#root 0 && ! ~ $d / .){
-		if(test -f $d/GTAGS)
+		if(test -f $d/GTAGS || test -e $d/.git)
 			root=$d
-		if(~ $#gitroot 0 && test -e $d/.git)
-			gitroot=$d
 		d=`{dirname $d}
 	}
-	if(~ $#root 0)
-		root=$gitroot
 	if(~ $#root 0)
 		root=$1
 }
@@ -248,11 +244,36 @@ fn scan {
 			--exclude'=.git' --exclude'=dist' --exclude'=build' .
 }
 
+# render the tree, rewriting just the lines that changed,
+# so the window does not scroll.
 fn render {
 	awk -v 'openf='$tmp.open -v 'keysf='$tmp.keys \
-		-f $PLAN9/lib/asymtags.awk $tmp.open $tmp.tags >$tmp.view
-	echo -n , | winwrite addr
-	winwrite data <$tmp.view
+		-f $PLAN9/lib/asymtags.awk $tmp.open $tmp.tags >$tmp.new
+	touch $tmp.view
+	# the old lines to replace (an addr), and the new ones
+	r=`{awk '
+		FILENAME == ARGV[1] {o[++n] = $0; next}
+		{w[++m] = $0}
+		END {
+			for(p = 0; p < n && p < m && o[p+1] == w[p+1]; p++)
+				;
+			for(s = 0; s < n-p && s < m-p && o[n-s] == w[m-s]; s++)
+				;
+			if(m-s == p && p > 0)
+				p--	# write at least a line
+			if(n-s > p)
+				a = p+1 "," n-s
+			else if(p > 0)
+				a = p "+#0"
+			else
+				a = "#0"
+			print a, p+1, m-s
+		}' $tmp.view $tmp.new}
+	if(test $r(3) -ge $r(2)){
+		echo -n $r(1) | winwrite addr
+		sed -n $r(2)^,^$r(3)^p $tmp.new | winwrite data
+	}
+	mv $tmp.new $tmp.view
 	winctl clean
 }
 
@@ -280,7 +301,6 @@ fn event {
 				END {if(!on) print k}' $tmp.open >$tmp.o
 			mv $tmp.o $tmp.open
 			render
-			goline $x(1)
 		}
 		if not
 			plumb -s asym -d edit -w $root $k(2) >[2]/dev/null

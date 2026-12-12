@@ -49,10 +49,13 @@ and uses
 .B $%
 (the window's file) to find the project:
 the nearest directory above it with an index
-.RB ( GTAGS ),
-or else with
+.RB ( GTAGS )
+or with
 .BR .git ,
-or else the file's directory.
+or else the file's directory
+(an index above a
+.I git
+tree is not used for it).
 .B asym
 .B index
 makes (or updates) an index in the current directory, to set the project
@@ -131,8 +134,8 @@ window and open them, as button 3 would.
 .B tags
 (or
 .IR Atags )
-shows the files of the project, the classes in them and their
-members (those
+shows the directories and files of the project, the classes
+in them and their members (those
 .IR ctags (1)
 finds) as a tree in the window
 .IB root /+Tags\f1,
@@ -145,14 +148,16 @@ Each line is indented by depth and starts with
 .B ▸
 for a closed node,
 .B ▾
-for an open one, or nothing for a leaf, then the kind and
-the name.
+for an open one, or nothing for a leaf, then the name (with a
+.B /
+for directories, and after the kind for symbols).
 Button 3 on the
 .B ▸
 or
 .B ▾
 (or on the indent before it) opens or closes the node,
 and elsewhere on the line plumbs its file and line.
+The window does not scroll as nodes open and close.
 In the tag,
 .B Get
 scans the files again, keeping what is open,

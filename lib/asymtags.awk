@@ -4,6 +4,8 @@
 # Output: the window body; keys go to keysf, one per body
 # line, as "key addr". With all=1, it prints just the keys
 # of nodes with children.
+# Nodes are dirs (key D:dir), files (F:file) and symbols
+# (file:line:name), under the root (key "").
 BEGIN {
 	FS = "\t"
 }
@@ -27,17 +29,28 @@ FILENAME == openf {
 	if(!(($5, full) in byname))
 		byname[$5, full] = n
 }
-function key(i){
-	return F[i] ":" L[i] ":" N[i]
-}
-function add(p, c){
+function add(p, k, l, a){
 	nk[p]++
-	kid[p, nk[p]] = c
+	kid[p, nk[p]] = k
+	lab[k] = l
+	adr[k] = a
 }
-function show(p, d,    i, c, k, t, j){
+# the node for dir d (and those for its parents), made if new
+function dir(d,    p, b){
+	if(d == "" || d == ".")
+		return ""
+	if(!(("D:" d) in lab)){
+		p = d
+		sub(/\/?[^\/]*$/, "", p)
+		b = d
+		sub(/.*\//, "", b)
+		add(dir(p), "D:" d, b "/", d)
+	}
+	return "D:" d
+}
+function show(p, d,    i, k, t, j){
 	for(i = 1; i <= nk[p]; i++){
-		c = kid[p, i]
-		k = key(c)
+		k = kid[p, i]
 		if(all){
 			if(nk[k] > 0)
 				print k
@@ -51,21 +64,15 @@ function show(p, d,    i, c, k, t, j){
 				t = t "▾ "
 			else
 				t = t "▸ "
-			print t K[c] " " N[c]
-			print k " " F[c] ":" L[c] >keysf
+			print t lab[k]
+			print k " " adr[k] >keysf
 		}
 		if(nk[k] > 0 && (all || k in open))
 			show(k, d+1)
 	}
 }
 END {
-	for(i = 1; i <= n; i++){
-		p = "F:" F[i]
-		if(S[i] != "" && ((F[i], S[i]) in byname))
-			p = key(byname[F[i], S[i]])
-		add(p, i)
-	}
-	# files, sorted
+	# files, sorted, under their dirs
 	for(i = 2; i <= nf; i++)
 		for(j = i; j > 1 && files[j-1] > files[j]; j--){
 			t = files[j]
@@ -73,14 +80,20 @@ END {
 			files[j-1] = t
 		}
 	for(i = 1; i <= nf; i++){
-		k = "F:" files[i]
-		if(all){
-			print k
-		}else{
-			print (k in open ? "▾ " : "▸ ") files[i]
-			print k " " files[i] >keysf
-		}
-		if(all || k in open)
-			show(k, 1)
+		d = files[i]
+		sub(/\/?[^\/]*$/, "", d)
+		b = files[i]
+		sub(/.*\//, "", b)
+		add(dir(d), "F:" files[i], b, files[i])
 	}
+	# symbols, under their class (scope) or file
+	for(i = 1; i <= n; i++){
+		p = "F:" F[i]
+		if(S[i] != "" && ((F[i], S[i]) in byname)){
+			c = byname[F[i], S[i]]
+			p = F[c] ":" L[c] ":" N[c]
+		}
+		add(p, F[i] ":" L[i] ":" N[i], K[i] " " N[i], F[i] ":" L[i])
+	}
+	show("", 0)
 }
