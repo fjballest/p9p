@@ -40,6 +40,21 @@ root by hand.
 .PP
 Before each look up, the index is made if missing, or else updated
 for the files changed since; that is cheap, and needs no daemon.
+In a
+.I git
+tree, only the files
+.I git
+knows (tracked, or not ignored) are indexed, so that build output
+is not.
+While one
+.I asym
+indexes, others say so and do nothing.
+A symbol not indexed as such (a local, or a Pascal variable)
+is shown wherever else it is found.
+Pascal sources may end in
+.B .p
+or
+.BR .pas .
 The index reads the files on disk, so put a window before
 looking for what it adds.
 .PP
@@ -99,4 +114,7 @@ the index, at the project root.
 .SH BUGS
 Remove
 .B $home/lib/asym.gtags.conf
-after installing Universal Ctags or a new Global.
+after installing Universal Ctags or a new Global;
+a newer
+.I asym
+remakes it.

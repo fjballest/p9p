@@ -16,7 +16,7 @@ fn usage {
 # which indexes python (and others) for both defs and uses.
 fn conf {
 	c=$home/lib/asym.gtags.conf
-	if(! test -f $c){
+	if(! test -f $c || test $0 -nt $c){	# made by an older asym
 		uc=()
 		for(p in uctags ctags-universal universal-ctags ctags)
 			if(~ $#uc 0 && $p --version >[2]/dev/null | grep Universal >/dev/null)
@@ -31,7 +31,11 @@ fn conf {
 			c=()
 		if not{
 			mkdir -p $home/lib
-			sed 's|:ctagscom=[^:]*:|:ctagscom='$uc':|' $g >$c
+			# .p is Pascal, not OpenEdge, as for ctags
+			sed -e 's|:ctagscom=[^:]*:|:ctagscom='$uc':|' \
+				-e 's|OpenEdge\\:\.p\.|OpenEdge\\:.|' \
+				-e 's|Pascal\\:\.pas:|Pascal\\:.pas.p:|' \
+				-e 's|:skip=|:skip=dist/,build/,|' $g >$c
 		}
 	}
 	if(! ~ $#c 0){
@@ -58,12 +62,26 @@ fn findroot {
 		root=$1
 }
 
-# make or update the index in the current directory
+# make or update the index in the current directory: in git,
+# just the files it knows (not build output, which may be huge).
+# One at a time: a look up while indexing would find half of it.
 fn index {
+	if(! mkdir GTAGS.lock >[2]/dev/null){
+		echo asym: still indexing `{pwd}^, try again later >[1=2]
+		exit ''
+	}
+	fn sigexit sigint sighup {
+		rm -rf GTAGS.lock
+	}
+	i=()
 	if(test -f GTAGS)
-		global -u >[2]/dev/null
+		i=-i
+	if(test -e .git)
+		git ls-files -co --exclude-standard | gtags $i -f - >[2]/dev/null
 	if not
-		gtags >[2]/dev/null
+		gtags $i >[2]/dev/null
+	rm -rf GTAGS.lock
+	fn sigexit sigint sighup
 }
 
 # the window named $1, made if needed
@@ -98,20 +116,29 @@ index
 flag=-d
 if(~ $1 refs)
 	flag=-r
-n=`{global --result'='grep $flag -- $2 >[2]/dev/null | wc -l}
+fn look {
+	global --result'='grep $flag -- $1 >[2]/dev/null
+}
+n=`{look $2 | wc -l}
+if(~ $n 0){
+	# not indexed as such (eg., a local, or a Pascal var):
+	# any other place where it is
+	flag=-s
+	n=`{look $2 | wc -l}
+}
 if(~ $n 0){
 	echo asym: $2: no $1 found under $root >[1=2]
 	exit ''
 }
 if(~ $1 def && ~ $n 1){
-	a=`{global --result'='grep $flag -- $2 | awk -F: '{print $1 ":" $2}'}
+	a=`{look $2 | awk -F: '{print $1 ":" $2}'}
 	if(plumb -s asym -d edit -w $root $a >[2]/dev/null)
 		exit ''
 }
 # file:line, a tab, and the text, so button 3 (or command-N) opens it
 win $root/+Syms
 echo -n , | 9p write acme/$id/addr
-global --result'='grep $flag -- $2 |
+look $2 |
 	awk -F: '{l = $1 ":" $2; print l "\t" substr($0, length(l)+2)}' |
 	9p write acme/$id/data
 echo -n '#0' | 9p write acme/$id/addr
