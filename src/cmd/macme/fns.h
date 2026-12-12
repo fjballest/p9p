@@ -35,6 +35,8 @@ Window*	errorwinforwin(Window*);
 Runestr cleanrname(Runestr);
 void	run(Window*, char*, Rune*, int, int, char*, char*, int);
 void	symrun(Text*, char*);
+void	colforadd(Column*);
+int	hascolfor(void);
 void	symstep(Text*, int);
 void fsysclose(void);
 void	setcurtext(Text*, int);

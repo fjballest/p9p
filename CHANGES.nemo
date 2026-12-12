@@ -34,6 +34,11 @@ acme
 	Show shows all. Edit H/re/ is Hide re. Dump keeps them, and
 	Load hides them again.
 
+	ColFor re, in a column tag, moves the windows matching re to
+	that column (e.g., ColFor guide, ColFor Errors). The first
+	and last columns have ColFor after Delcol, and Load adds it
+	to the first one if no column has it.
+
 	Load fixes the row tag it restores: the names before Newcol
 	are those of the commands running now, Hide and Show are
 	added if missing, and only expressions with windows hidden

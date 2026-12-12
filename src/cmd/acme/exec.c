@@ -101,6 +101,8 @@ static Rune LZerox[] = { 'Z', 'e', 'r', 'o', 'x', 0 };
 static Rune LSize[] = { 'S', 'i', 'z', 'e', 0 };
 static Rune LHide[] = { 'H', 'i', 'd', 'e', 0 };
 static Rune LShow[] = { 'S', 'h', 'o', 'w', 0 };
+static Rune LColFor[] = { 'C', 'o', 'l', 'F', 'o', 'r', 0 };
+static void	xcolfor(Text*, Text*, Text*, int, int, Rune*, int);
 static void	xhide(Text*, Text*, Text*, int, int, Rune*, int);
 static void	xshow(Text*, Text*, Text*, int, int, Rune*, int);
 static int	showword(Rune*, int);
@@ -129,6 +131,7 @@ Exectab exectab[] = {
 	{ LSize,	xsize,	FALSE,	XXX,		XXX		},
 	{ LHide,	xhide,	FALSE,	XXX,		XXX		},
 	{ LShow,	xshow,	FALSE,	XXX,		XXX		},
+	{ LColFor,	xcolfor,	FALSE,	XXX,		XXX		},
 	{ LPaste,		paste,	TRUE,	TRUE,	XXX		},
 	{ LPut,		put,		FALSE,	XXX,		XXX		},
 	{ LPutall,		putall,	FALSE,	XXX,		XXX		},
@@ -2272,5 +2275,56 @@ xshow(Text *et, Text *_0, Text *argt, int _1, int _2, Rune *arg, int narg)
 	USED(_2);
 	e = hidearg(argt, arg, narg, &n);
 	showexpr(e, n);
+	free(e);
+}
+
+// nemo: ColFor re, in a column tag, moves there the windows
+// whose names match re (eg., ColFor guide, or ColFor Errors)
+static void
+xcolfor(Text *et, Text *_0, Text *argt, int _1, int _2, Rune *arg, int narg)
+{
+	Window **ws;
+	Column *c, *wc;
+	Rune *e;
+	Point p;
+	int i, j, n;
+
+	USED(_0);
+	USED(_1);
+	USED(_2);
+	c = et->col;
+	if(et->what != Columntag || c == nil){
+		warning(nil, "ColFor: not in a column tag\n");
+		return;
+	}
+	e = hidearg(argt, arg, narg, &n);
+	if(e == nil){
+		warning(nil, "ColFor: no expression\n");
+		return;
+	}
+	if(rxcompile(e) == FALSE){
+		free(e);
+		return;
+	}
+	ws = nil;
+	n = 0;
+	for(i=0; i<row.ncol; i++){
+		wc = row.col[i];
+		if(wc == c)
+			continue;
+		for(j=0; j<wc->nw; j++)
+			if(namematch(wc->w[j])){
+				ws = erealloc(ws, (n+1)*sizeof ws[0]);
+				ws[n++] = wc->w[j];
+			}
+	}
+	p = mouse->xy;
+	for(i=0; i<n; i++){
+		colclose(ws[i]->col, ws[i], FALSE);
+		coladd(c, ws[i], nil, -1);
+	}
+	if(n > 0)
+		moveto(mousectl, p);
+	free(ws);
 	free(e);
 }

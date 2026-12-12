@@ -269,6 +269,9 @@ threadmain(int argc, char *argv[])
 			if(c==nil && i==0)
 				error("initializing columns");
 		}
+		// nemo: ColFor in the first and last columns
+		colforadd(row.col[0]);
+		colforadd(row.col[row.ncol-1]);
 		c = row.col[row.ncol-1];
 		if(argc == 0)
 			readfile(c, wdir);

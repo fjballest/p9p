@@ -1126,6 +1126,9 @@ Nextline:
 		rowlayout(row);
 	}
 	rowrehide();
+	// nemo: keep a ColFor somewhere (see exec.c)
+	if(row->ncol > 0 && !hascolfor())
+		colforadd(row->col[0]);
 	return TRUE;
 
 Rescue2:

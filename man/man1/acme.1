@@ -318,6 +318,28 @@ Delete window.  If window is dirty, instead print a warning; a second
 .B Del
 will succeed.
 .TP
+.B ColFor
+In a column tag,
+.B ColFor
+.I re
+moves to that column the windows (not hidden) whose names match the
+regular expression
+.IR re ,
+as in
+.BR "Edit X/re/" .
+For example,
+.B ColFor guide
+in the first column and
+.B ColFor Errors
+in the last one gather there the guide files and the error windows.
+The first and last columns start with
+.B ColFor
+after
+.BR Delcol ,
+and
+.B Load
+adds it to the first column if no column has it.
+.TP
 .B Delcol
 Delete column and all its windows, after checking that windows are not dirty.
 .TP

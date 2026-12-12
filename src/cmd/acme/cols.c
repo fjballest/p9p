@@ -589,3 +589,60 @@ colclean(Column *c)
 		clean &= winclean(c->w[i], TRUE);
 	return clean;
 }
+
+// nemo: put ColFor after Delcol in the tag of c, if not there
+void
+colforadd(Column *c)
+{
+	static Rune Ldelcol[] = { 'D', 'e', 'l', 'c', 'o', 'l', 0 };
+	static Rune Lcolfor[] = { ' ', 'C', 'o', 'l', 'F', 'o', 'r', 0 };
+	Text *t;
+	Rune *r;
+	int n, i, q;
+
+	t = &c->tag;
+	n = t->file->b.nc;
+	r = runemalloc(n+1);
+	bufread(&t->file->b, 0, r, n);
+	q = -1;
+	for(i=0; i+6<=n; i++){
+		if(runeeq(r+i, 6, Lcolfor+1, 6) && (i+6==n || r[i+6]==' ' || r[i+6]=='\t')){
+			q = -2;	// already there
+			break;
+		}
+		if(q==-1 && runeeq(r+i, 6, Ldelcol, 6))
+			q = i+6;
+	}
+	free(r);
+	if(q == -2)
+		return;
+	if(q < 0)
+		q = n;
+	textinsert(t, q, Lcolfor, 7, TRUE);
+	textsetselect(t, t->file->b.nc, t->file->b.nc);
+}
+
+// is there a ColFor in some column tag?
+int
+hascolfor(void)
+{
+	static Rune Lcolfor[] = { 'C', 'o', 'l', 'F', 'o', 'r', 0 };
+	Text *t;
+	Rune *r;
+	int i, j, n, found;
+
+	found = FALSE;
+	for(i=0; i<row.ncol && !found; i++){
+		t = &row.col[i]->tag;
+		n = t->file->b.nc;
+		r = runemalloc(n+1);
+		bufread(&t->file->b, 0, r, n);
+		for(j=0; j+6<=n; j++)
+			if(runeeq(r+j, 6, Lcolfor, 6)){
+				found = TRUE;
+				break;
+			}
+		free(r);
+	}
+	return found;
+}
