@@ -357,6 +357,8 @@ if(~ $#f 0 || ~ $f '' || ~ $f */+*)
 	f=`{pwd}/x
 if(! ~ $f /*)
 	f=`{pwd}/$f
+if(test -d $f)	# a directory window: look from inside it
+	f=`{echo $f | sed 's,/*$,,'}^/x
 
 # look -d|-r|-s sym: definitions, uses, or other places of sym.
 # Files with an extension in $ASYMLOCAL (eg., '.p;.pas' for
