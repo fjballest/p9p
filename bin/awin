@@ -1,0 +1,7 @@
+#!/usr/local/plan9/bin/rc
+# awin - pick an acme window by name, typing part of it, and go there.
+# acme runs it for command-O.
+rfork e
+w=`{9p read acme/index | awk '{print $6 " !echo " $1}' | 9menu -s -l awin}
+if(~ $#w 1)
+	echo focus | 9p write acme/$w/ctl

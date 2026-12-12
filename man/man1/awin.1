@@ -1,0 +1,35 @@
+.TH AWIN 1
+.SH NAME
+awin \- go to an acme window, by name
+.SH SYNOPSIS
+.B awin
+.SH DESCRIPTION
+.I Awin
+shows the names of the
+.IR acme (1)
+windows in a
+.IR 9menu (1)
+.BR -s ;
+typing part of a name leaves just the windows matching it.
+Return (or a click) chooses one, and
+.I awin
+writes
+.B focus
+to its
+.B ctl
+file (see
+.IR acme (4)),
+which shows the window, even if hidden, and
+moves the mouse to it.
+Escape closes the menu and does nothing.
+.PP
+Command-O in
+.I acme
+runs
+.IR awin .
+.SH SOURCE
+.B \*9/bin/awin
+.SH SEE ALSO
+.IR acme (1),
+.IR acme (4),
+.IR 9menu (1)

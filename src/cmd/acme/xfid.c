@@ -676,6 +676,20 @@ xfidctlwrite(Xfid *x, Window *w)
 			settag = TRUE;
 			m = 5;
 		}else
+		if(strncmp(p, "focus", 5) == 0){	// nemo: show it, mouse there
+			qlock(&row.lk);	// like mousethread
+			unhide(w);
+			t = &w->body;
+			if(t->fr.maxlines == 0)
+				colgrow(t->col, w, 1);
+			textshow(t, t->q0, t->q1, 1);
+			seltext = t;
+			drawtopwindow();
+			moveto(mousectl, addpt(frptofchar(&t->fr, t->fr.p0),
+				Pt(4, t->fr.font->height-4)));
+			qunlock(&row.lk);
+			m = 5;
+		}else
 		if(strncmp(p, "show", 4) == 0){	/* show dot */
 			t = &w->body;
 			textshow(t, t->q0, t->q1, 1);

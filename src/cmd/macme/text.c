@@ -814,6 +814,10 @@ texttype(Text *t, Rune r)
 		textshow(t, t->q0, t->q0, 1);
 		t->iq1 = t->q0;
 		return;
+	case Kcmd+'o':	// nemo: %O: pick a window to go to (see awin(1))
+		typecommit(t);
+		run(nil, estrdup("awin"), nil, 0, FALSE, nil, nil, FALSE);
+		return;
 	case Kcmd+'v':	/* %V: paste */
 		typecommit(t);
 		if(t->what == Body){

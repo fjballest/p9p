@@ -117,6 +117,14 @@ rcmain
 	empty one. An item "label !cmd" runs cmd with rc when chosen;
 	in a form, clicking its prompt runs cmd and puts its first
 	line of output in the field. See 9menu(1).
+	With -s, typing shows only the items with that text, as
+	in 9font.
+
+awin (new)
+	Pick an acme window by typing part of its name (9menu -s
+	on acme/index) and go there: it writes focus to its ctl,
+	which shows the window, even if hidden, and moves the mouse
+	to it. Command-O in acme and macme runs it. See awin(1).
 
 9font (new)
 	Choose a font from a list (fontsrv fonts, or font files),

@@ -24,6 +24,13 @@ static int	sel;		// selected item, or -1
 static int	top;		// first item shown
 static int	tflag;
 static int	iflag;		// a form: items are prompts for text fields
+static int	sflag;		// typing shows just the items with the text
+static int	orig[Maxitems];	// number of each item shown, from 0
+static char	*aitems[Maxitems];	// -s: all the items, and their commands
+static char	*acmd[Maxitems];
+static int	naitems;
+static Rune	pat[Maxval];	// -s: text typed
+static int	npat;
 static Rune	*val[Maxitems];	// -i: text of each field
 static char	*cmd[Maxitems];	// item!cmd: command run for the item
 static int	nval[Maxitems];
@@ -34,7 +41,7 @@ static void	drawfield(int);
 static void
 usage(void)
 {
-	fprint(2, "usage: 9menu [-ti] [-f font] [-l label] [-W winsize] [item ...]\n");
+	fprint(2, "usage: 9menu [-tis] [-f font] [-l label] [-W winsize] [item ...]\n");
 	exits("usage");
 }
 
@@ -63,6 +70,7 @@ additem(char *s)
 			nval[nitems] = i;
 		}
 	}
+	orig[nitems] = nitems;
 	items[nitems++] = s;
 }
 
@@ -85,12 +93,19 @@ itemht(void)
 	return font->height+Gap;
 }
 
+// -s: the line with the text typed, above the items
+static int
+hdrht(void)
+{
+	return sflag ? itemht() : 0;
+}
+
 static int
 nshown(void)
 {
 	int n;
 
-	n = (Dy(screen->r)-2*Margin)/itemht();
+	n = (Dy(screen->r)-2*Margin-hdrht())/itemht();
 	if(n < 1)
 		n = 1;
 	return n;
@@ -102,6 +117,8 @@ yoff(void)
 {
 	int n;
 
+	if(sflag)
+		return 0;	// the items come and go
 	n = Dy(screen->r)-2*Margin - nitems*itemht();
 	if(n <= 0)
 		return 0;
@@ -114,7 +131,7 @@ itemrect(int i)
 	Rectangle r;
 
 	r = insetrect(screen->r, Margin);
-	r.min.y += yoff() + (i-top)*itemht();
+	r.min.y += hdrht() + yoff() + (i-top)*itemht();
 	r.max.y = r.min.y+itemht();
 	return r;
 }
@@ -146,6 +163,21 @@ drawitem(int i)
 	string(screen, p, fg, ZP, font, items[i]);
 }
 
+// -s: the text typed, and a tick after it
+static void
+drawpat(void)
+{
+	Rectangle r;
+	Point p;
+
+	r = insetrect(screen->r, Margin);
+	r.max.y = r.min.y+itemht();
+	draw(screen, r, back, nil, ZP);
+	p = runestringn(screen, Pt(r.min.x, r.min.y+Gap/2), text, ZP, font, pat, npat);
+	draw(screen, Rect(p.x, p.y, p.x+2, p.y+font->height), high, nil, ZP);
+	draw(screen, Rect(r.min.x, r.max.y-1, r.max.x, r.max.y), bord, nil, ZP);
+}
+
 static void
 redraw(void)
 {
@@ -153,6 +185,8 @@ redraw(void)
 
 	draw(screen, screen->r, back, nil, ZP);
 	border(screen, screen->r, 2, bord, ZP);
+	if(sflag)
+		drawpat();
 	for(i = top; i < nitems && i < top+nshown(); i++)
 		drawitem(i);
 	flushimage(display, 1);
@@ -218,9 +252,9 @@ itemat(Point p)
 	r = insetrect(screen->r, Margin);
 	if(!ptinrect(p, r))
 		return -1;
-	if(p.y < r.min.y+yoff())
+	if(p.y < r.min.y+hdrht()+yoff())
 		return -1;
-	i = top+(p.y-r.min.y-yoff())/itemht();
+	i = top+(p.y-r.min.y-hdrht()-yoff())/itemht();
 	if(i >= nitems || i >= top+nshown())
 		return -1;
 	return i;
@@ -239,7 +273,7 @@ choose(int i)
 	if(tflag)
 		print("%s\n", items[i]);
 	else
-		print("%d\n", i+1);
+		print("%d\n", orig[i]+1);
 	exits(nil);
 }
 
@@ -297,6 +331,7 @@ guesswinsize(char *fontname)
 	n = nitems;
 	if(n > Maxshown)
 		n = Maxshown;
+	n += sflag;
 	winsize = smprint("%dx%d", (w+4)*cw + 2*Margin, n*(h+Gap) + 2*Margin);
 }
 
@@ -321,7 +356,7 @@ fitwindow(void)
 	n = nitems;
 	if(n > Maxshown)
 		n = Maxshown;
-	h = 2*Margin + n*itemht();
+	h = 2*Margin + hdrht() + n*itemht();
 	dx = Dx(screen->r);
 	dy = Dy(screen->r);
 	if(dx >= w && dx <= 2*w)
@@ -330,6 +365,57 @@ fitwindow(void)
 		h = dy;
 	if(w != dx || h != dy)
 		drawresizewindow(Rect(0, 0, w, h));
+}
+
+// -s: show the items with the text typed, ignoring case
+static void
+filter(void)
+{
+	char *p;
+	int i;
+
+	p = smprint("%.*S", npat, pat);
+	if(p == nil)
+		sysfatal("smprint: %r");
+	nitems = 0;
+	for(i = 0; i < naitems; i++)
+		if(cistrstr(aitems[i], p) != nil){
+			orig[nitems] = i;
+			items[nitems] = aitems[i];
+			cmd[nitems++] = acmd[i];
+		}
+	free(p);
+	sel = nitems > 0 ? 0 : -1;
+	top = 0;
+	redraw();
+}
+
+// -s: edit the text typed with c; false if c is not for that
+static int
+typed(Rune c)
+{
+	switch(c){
+	case '\b':	// backspace
+		if(npat > 0)
+			npat--;
+		break;
+	case 0x15:	// ^U
+		npat = 0;
+		break;
+	case 0x17:	// ^W
+		while(npat > 0 && isspacerune(pat[npat-1]))
+			npat--;
+		while(npat > 0 && !isspacerune(pat[npat-1]))
+			npat--;
+		break;
+	default:
+		if(c < ' ' || c >= KF || c == Kdel)
+			return 0;
+		if(npat < Maxval)
+			pat[npat++] = c;
+	}
+	filter();
+	return 1;
 }
 
 // width of the widest prompt, where the fields start
@@ -510,6 +596,9 @@ main(int argc, char *argv[])
 	case 'i':
 		iflag = 1;
 		break;
+	case 's':
+		sflag = 1;
+		break;
 	default:
 		usage();
 	}ARGEND
@@ -520,6 +609,13 @@ main(int argc, char *argv[])
 		readitems();
 	if(nitems == 0)
 		sysfatal("no items");
+	if(iflag)
+		sflag = 0;
+	naitems = nitems;
+	for(i = 0; i < nitems; i++){
+		aitems[i] = items[i];
+		acmd[i] = cmd[i];
+	}
 
 	sized = winsize != nil;
 	if(!sized)
@@ -564,6 +660,8 @@ main(int argc, char *argv[])
 			}
 			break;
 		case Ekeyboard:
+			if(sflag && typed(e.kbdc))
+				break;
 			switch(e.kbdc){
 			case Kup:
 			case 0x10:	// ^P

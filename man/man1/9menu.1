@@ -4,7 +4,7 @@
 .SH SYNOPSIS
 .B 9menu
 [
-.B -ti
+.B -tis
 ]
 [
 .B -f
@@ -74,6 +74,19 @@ with
 instead, which prints whatever it prints, and
 .I 9menu
 exits with its status.
+.PP
+With
+.BR -s ,
+typing shows only the items with the text typed so far,
+ignoring case, as
+.IR 9font (1)
+does, and highlights the first of them;
+the text is shown above the items.
+Backspace, control-U and control-W edit it, and
+digits and
+.B q
+are just text.
+The number printed is still that of the item in the full menu.
 .PP
 With
 .BR -i ,
