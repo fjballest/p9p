@@ -10,7 +10,8 @@ rfork e
 ifs=' 	
 '	# rcmain splits on newlines only
 fn usage {
-	echo 'usage: asym def|refs|up|down symbol, asym tags [file], or asym index' >[1=2]
+	echo 'usage: asym def|refs|up|down symbol' >[1=2]
+	echo '       asym tags [file] | index' >[1=2]
 	exit usage
 }
 
