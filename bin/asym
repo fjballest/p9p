@@ -84,6 +84,30 @@ fn index {
 	fn sigexit sigint sighup
 }
 
+# paslook -d|-r|-s sym file: where sym is declared (-d), or used
+# (-r, -s), in Pascal, as global --result=grep does; ignoring case.
+fn paslook {
+	awk -v 'mode='$1 -v 'sym='$2 '
+	BEGIN {
+		sym = tolower(sym)
+		w = "[a-z0-9_]"
+		l = "(" w "+[ \t]*,[ \t]*)*"	# a, b, before sym
+		r = "([ \t]*,[ \t]*" w "+)*"	# , c, d after sym
+		d1 = "^[ \t]*(program|procedure|function)[ \t]+" sym "([^a-z0-9_]|$)"
+		d2 = "^[ \t]*((const|type)[ \t]+)?" sym "[ \t]*="
+		d3 = "(^|[(;]|var)[ \t]*" l sym r "[ \t]*:([^=]|$)"
+		u = "(^|[^a-z0-9_])" sym "([^a-z0-9_]|$)"
+	}
+	{
+		s = tolower($0)
+		if(s !~ u)
+			next
+		if(mode == "-d" && s !~ d1 && s !~ d2 && s !~ d3)
+			next
+		print FILENAME ":" FNR ":" $0
+	}' $3
+}
+
 # the window named $1, made if needed
 fn win {
 	id=`{9p read acme/index | awk '$6 == "'$1'" {print $1; exit}'}
@@ -110,19 +134,29 @@ if(~ $#f 0 || ~ $f '' || ~ $f */+*)
 	f=`{pwd}/x
 if(! ~ $f /*)
 	f=`{pwd}/$f
-findroot `{dirname $f}
-cd $root || exit nodir
-index
 flag=-d
 if(~ $1 refs)
 	flag=-r
-fn look {
-	global --result'='grep $flag -- $1 >[2]/dev/null
+switch($f){
+case *.p *.pas
+	# Pascal programs are usually one file: look just there
+	root=`{dirname $f}
+	cd $root || exit nodir
+	pf=`{basename $f}
+	fn look {
+		paslook $flag $1 $pf
+	}
+case *
+	findroot `{dirname $f}
+	cd $root || exit nodir
+	index
+	fn look {
+		global --result'='grep $flag -- $1 >[2]/dev/null
+	}
 }
 n=`{look $2 | wc -l}
 if(~ $n 0){
-	# not indexed as such (eg., a local, or a Pascal var):
-	# any other place where it is
+	# not indexed as such (eg., a local): any other place where it is
 	flag=-s
 	n=`{look $2 | wc -l}
 }

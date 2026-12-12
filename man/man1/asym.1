@@ -49,12 +49,27 @@ is not.
 While one
 .I asym
 indexes, others say so and do nothing.
-A symbol not indexed as such (a local, or a Pascal variable)
+A symbol not indexed as such (eg., a local)
 is shown wherever else it is found.
-Pascal sources may end in
+.PP
+Pascal programs are usually a single file, so for a
 .B .p
 or
-.BR .pas .
+.B .pas
+file there is no index:
+.I asym
+looks just in that file, ignoring case.
+Declarations are
+.BR program ,
+.B procedure
+and
+.B function
+headings,
+.IB name " ="
+(constants and types), and
+.IB name " :"
+in lists of variables, fields and parameters;
+uses are the lines with the name.
 The index reads the files on disk, so put a window before
 looking for what it adds.
 .PP

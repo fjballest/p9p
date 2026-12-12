@@ -139,8 +139,9 @@ asym (new)
 	previous line in +Syms and open it. See asym(1).
 	In git trees it indexes only what git knows (not build
 	output), one index at a time; a symbol not indexed as such
-	(a local, a Pascal var) is shown where else it appears.
-	Pascal sources may end in .p (not OpenEdge, for pygments).
+	(eg., a local) is shown where else it appears. For Pascal
+	(.p, .pas) it looks just in that file, with no index, for
+	headings, consts, types, vars, fields and parameters.
 
 9font (new)
 	Choose a font from a list (fontsrv fonts, or font files),
