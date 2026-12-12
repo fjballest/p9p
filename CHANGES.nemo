@@ -122,6 +122,10 @@ rcmain
 	With -s, typing shows only the items with that text, as
 	in 9font.
 
+plumb/basic
+	Manual pages plumbed to acme are named /man/+page(n), so
+	they are scratch windows (never modified), like +Errors.
+
 awin (new)
 	Pick an acme window by typing part of its name (9menu -s
 	on acme/index) and go there: it writes focus to its ctl,
