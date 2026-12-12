@@ -7,6 +7,8 @@ u.rc 9.1
 9ar 9c.1
 9c 9c.1
 9l 9c.1
+9font 9font.1
+9menu 9menu.1
 9p 9p.1
 9term 9term.1
 acid acid.1
@@ -19,6 +21,9 @@ acmeevent acmeevent.1
 ascii ascii.1
 unicode ascii.1
 astro astro.1
+Atags asym.1
+asym asym.1
+awin awin.1
 awk awk.1
 basename basename.1
 bc bc.1
@@ -112,6 +117,11 @@ lex lex.1
 look look.1
 lc ls.1
 ls ls.1
+aimg macme.1
+apascdb macme.1
+apdf macme.1
+aweb macme.1
+macme macme.1
 lookman man.1
 man man.1
 sig man.1

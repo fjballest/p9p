@@ -1,6 +1,6 @@
 .TH ASYM 1
 .SH NAME
-asym \- find symbol definitions and uses from acme
+asym, Atags \- find and browse symbols from acme
 .SH SYNOPSIS
 .B asym
 .B def
@@ -14,6 +14,17 @@ asym \- find symbol definitions and uses from acme
 .br
 .B asym
 .B index
+.br
+.B asym
+.B tags
+[
+.I file
+]
+.br
+.B Atags
+[
+.I file
+]
 .SH DESCRIPTION
 .I Asym
 looks up
@@ -116,6 +127,42 @@ newest
 .B +Syms
 window and open them, as button 3 would.
 .PP
+.B asym
+.B tags
+(or
+.IR Atags )
+shows the files of the project, the classes in them and their
+members (those
+.IR ctags (1)
+finds) as a tree in the window
+.IB root /+Tags\f1,
+or, for an
+.B $ASYMLOCAL
+file,
+.IB file +Tags
+with just that file, open.
+Each line is indented by depth and starts with
+.B ▸
+for a closed node,
+.B ▾
+for an open one, or nothing for a leaf, then the kind and
+the name.
+Button 3 on the
+.B ▸
+or
+.B ▾
+(or on the indent before it) opens or closes the node,
+and elsewhere on the line plumbs its file and line.
+In the tag,
+.B Get
+scans the files again, keeping what is open,
+.B Expand
+opens all nodes, and
+.B Collapse
+closes them all.
+If the window exists, it is just shown.
+It needs Universal Ctags, but no index.
+.PP
 The first time, it writes
 .BR $home/lib/asym.gtags.conf ,
 a copy of the system
@@ -149,6 +196,10 @@ the index, at the project root.
 .B $home/lib/asym.gtags.conf
 .SH SOURCE
 .B \*9/bin/asym
+.br
+.B \*9/bin/Atags
+.br
+.B \*9/lib/asymtags.awk
 .SH SEE ALSO
 .IR acme (1),
 .IR awin (1),

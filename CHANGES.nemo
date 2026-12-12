@@ -155,6 +155,10 @@ asym (new)
 	asym up and down find superclasses and subclasses (Python,
 	Java); Command-Up and Command-Down run them (devdraw/mac
 	sends Kcmd+Kup and Kcmd+Kdown).
+	asym tags (or Atags) shows files, classes and symbols (from
+	ctags) as a tree in root/+Tags (or file+Tags, for $ASYMLOCAL
+	files): button 3 on a node's ▸ or ▾ expands or collapses it,
+	and elsewhere goes to it; Get, Expand and Collapse in the tag.
 
 9font (new)
 	Choose a font from a list (fontsrv fonts, or font files),

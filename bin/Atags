@@ -1,0 +1,4 @@
+#!/usr/local/plan9/bin/rc
+# Atags [file] - browse files, classes and symbols as a tree
+# in acme; it is asym tags (see asym(1)).
+exec asym tags $*

@@ -2,6 +2,7 @@
 # asym def|refs|up|down symbol - find a symbol with GNU Global,
 # from acme: its definitions, uses, superclasses or subclasses.
 # asym index - index the sources under the current directory.
+# asym tags [file] - browse files, classes and symbols as a tree.
 # acme runs it for command-F (def), command-shift-F (refs),
 # command-up and command-down; command-N and command-P step
 # through the +Syms window. See asym(1).
@@ -9,7 +10,7 @@ rfork e
 ifs=' 	
 '	# rcmain splits on newlines only
 fn usage {
-	echo 'usage: asym def|refs|up|down symbol, or asym index' >[1=2]
+	echo 'usage: asym def|refs|up|down symbol, asym tags [file], or asym index' >[1=2]
 	exit usage
 }
 
@@ -198,6 +199,111 @@ fn subs {
 	}'
 }
 
+# tags: the tree of files, classes and symbols (from ctags) in
+# the window root/+Tags (or file+Tags, for $ASYMLOCAL files).
+# B3 on ▸ or ▾ expands or collapses a node, and elsewhere on a
+# line goes to it. Get rescans; Expand and Collapse do all.
+fn tags {
+	if(~ $#uc 0){
+		echo asym: tags needs universal ctags >[1=2]
+		exit nouctags
+	}
+	name=$root/+Tags
+	if(~ $local yes)
+		name=$f^+Tags
+	w=`{9p read acme/index | awk '$6 == "'$name'" {print $1; exit}'}
+	if(! ~ $#w 0){
+		echo show | 9p write acme/$w/ctl
+		exit ''
+	}
+	. $PLAN9/lib/acme.rc
+	tmp=/tmp/asymtags.$pid
+	fn sigexit {
+		rm -f $tmp.*
+	}
+	scan >$tmp.tags >[2]/dev/null
+	echo -n >$tmp.open
+	if(~ $local yes)
+		echo F:$pf >$tmp.open
+	newwindow
+	winname $name
+	winctl 'dumpdir '$root
+	winctl 'dump asym tags '$f
+	echo -n 'Get Expand Collapse ' | winwrite tag
+	render
+	goline 1
+	wineventloop
+}
+
+fmt='%{line}	%{kind}	%{name}	%{scope}	%{input}'
+fn scan {
+	if(~ $local yes)
+		$uc -x --_xformat'='$fmt --fields'=+nKZ' --sort'=no' $pf
+	if not if(test -e .git)
+		git ls-files -co --exclude-standard |
+			$uc -x --_xformat'='$fmt --fields'=+nKZ' --sort'=no' -L -
+	if not
+		$uc -x --_xformat'='$fmt --fields'=+nKZ' --sort'=no' -R \
+			--exclude'=.git' --exclude'=dist' --exclude'=build' .
+}
+
+fn render {
+	awk -v 'openf='$tmp.open -v 'keysf='$tmp.keys \
+		-f $PLAN9/lib/asymtags.awk $tmp.open $tmp.tags >$tmp.view
+	echo -n , | winwrite addr
+	winwrite data <$tmp.view
+	winctl clean
+}
+
+# go to line $1 of the body
+fn goline {
+	echo -n $1 | winwrite addr
+	winctl 'dot=addr'
+	winctl show
+}
+
+fn event {
+	switch($1$2){
+	case ML
+		# the line clicked, and if it was on its ▸ or ▾ (or
+		# the indent before it), to toggle it
+		x=`{{echo -n '0,#'$3 | winwrite addr; winread xdata; echo x} |
+			awk '{l = $0} END{print NR, l ~ /^\t*x$/}'}
+		k=`{sed -n $x(1)^p $tmp.keys}
+		if(~ $#k 0)
+			status=''
+		if not if(~ $9 ▸ ▾ || ~ $x(2) 1){
+			awk -v 'k='$k(1) '
+				$0 == k {on = 1; next}
+				{print}
+				END {if(!on) print k}' $tmp.open >$tmp.o
+			mv $tmp.o $tmp.open
+			render
+			goline $x(1)
+		}
+		if not
+			plumb -s asym -d edit -w $root $k(2) >[2]/dev/null
+	case Mx MX
+		switch($9){
+		case Get
+			scan >$tmp.tags >[2]/dev/null
+			render
+		case Expand
+			awk -v 'openf='$tmp.open -v 'all=1' \
+				-f $PLAN9/lib/asymtags.awk $tmp.open $tmp.tags >$tmp.o
+			mv $tmp.o $tmp.open
+			render
+		case Collapse
+			echo -n >$tmp.open
+			render
+		case *
+			winwriteevent $*
+		}
+	case *L *l *x *X
+		winwriteevent $*
+	}
+}
+
 # the window named $1, made if needed
 fn win {
 	id=`{9p read acme/index | awk '$6 == "'$1'" {print $1; exit}'}
@@ -217,10 +323,15 @@ case index
 case def refs up down
 	if(! ~ $#* 2)
 		usage
+case tags
+	if(! ~ $#* 1 2)
+		usage
 case *
 	usage
 }
 f=$%
+if(~ $1 tags && ~ $#* 2)
+	f=$2
 if(~ $#f 0 || ~ $f '' || ~ $f */+*)
 	f=`{pwd}/x
 if(! ~ $f /*)
@@ -252,10 +363,16 @@ if(~ $local yes){
 if not{
 	findroot `{dirname $f}
 	cd $root || exit nodir
-	index
+	if(! ~ $1 tags)
+		index
 	fn look {
 		global --result'='grep $1 -- $2 >[2]/dev/null
 	}
+}
+
+if(~ $1 tags){
+	tags
+	exit ''
 }
 
 # hits sym: what asym $1 wants, as file:line:text lines
