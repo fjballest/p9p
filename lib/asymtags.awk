@@ -2,7 +2,7 @@
 # Input: the open keys (file openf), then the tags as
 # line, kind, name, scope, file, separated by tabs.
 # Output: the window body; keys go to keysf, one per body
-# line, as "key addr". With all=1, it prints just the keys
+# line, as "key addr kids" (kids is 1 or 0). With all=1, it prints just the keys
 # of nodes with children.
 # Nodes are dirs (key D:dir), files (F:file) and symbols
 # (file:line:name), under the root (key "").
@@ -44,7 +44,7 @@ function dir(d,    p, b){
 		sub(/\/?[^\/]*$/, "", p)
 		b = d
 		sub(/.*\//, "", b)
-		add(dir(p), "D:" d, b "/", d)
+		add(dir(p), "D:" d, "dir " b "/", d)
 	}
 	return "D:" d
 }
@@ -65,7 +65,7 @@ function show(p, d,    i, k, t, j){
 			else
 				t = t "▸ "
 			print t lab[k]
-			print k " " adr[k] >keysf
+			print k " " adr[k] " " (nk[k] > 0) >keysf
 		}
 		if(nk[k] > 0 && (all || k in open))
 			show(k, d+1)
@@ -84,7 +84,7 @@ END {
 		sub(/\/?[^\/]*$/, "", d)
 		b = files[i]
 		sub(/.*\//, "", b)
-		add(dir(d), "F:" files[i], b, files[i])
+		add(dir(d), "F:" files[i], "file " b, files[i])
 	}
 	# symbols, under their class (scope) or file
 	for(i = 1; i <= n; i++){

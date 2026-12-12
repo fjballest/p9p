@@ -198,8 +198,9 @@ fn subs {
 
 # tags: the tree of files, classes and symbols (from ctags) in
 # the window root/+Tags (or file+Tags, for $ASYMLOCAL files).
-# B3 on ▸ or ▾ expands or collapses a node, and elsewhere on a
-# line goes to it. Get rescans; Expand and Collapse do all.
+# B3 on a node's kind (or ▸ or ▾) expands or collapses it,
+# and on its name goes to it. Get rescans; Expand and
+# Collapse do all.
 fn tags {
 	if(~ $#uc 0){
 		echo asym: tags needs universal ctags >[1=2]
@@ -287,14 +288,15 @@ fn goline {
 fn event {
 	switch($1$2){
 	case ML
-		# the line clicked, and if it was on its ▸ or ▾ (or
-		# the indent before it), to toggle it
+		# the line clicked, and if it was on its kind (dir,
+		# file, class...), ▸ or ▾, or indent, to toggle it
 		x=`{{echo -n '0,#'$3 | winwrite addr; winread xdata; echo x} |
-			awk '{l = $0} END{print NR, l ~ /^\t*x$/}'}
+			awk '{l = $0}
+			END{print NR, l ~ /^\t*(([^ \t]+| ) ?[a-z]*)?x$/}'}
 		k=`{sed -n $x(1)^p $tmp.keys}
 		if(~ $#k 0)
 			status=''
-		if not if(~ $9 ▸ ▾ || ~ $x(2) 1){
+		if not if(~ $x(2) 1 && ~ $k(3) 1){
 			awk -v 'k='$k(1) '
 				$0 == k {on = 1; next}
 				{print}

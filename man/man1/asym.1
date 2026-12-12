@@ -148,15 +148,17 @@ Each line is indented by depth and starts with
 .B ▸
 for a closed node,
 .B ▾
-for an open one, or nothing for a leaf, then the name (with a
-.B /
-for directories, and after the kind for symbols).
-Button 3 on the
-.B ▸
-or
-.B ▾
-(or on the indent before it) opens or closes the node,
-and elsewhere on the line plumbs its file and line.
+for an open one, or nothing for a leaf, then the kind
+.RB ( dir ,
+.BR file ,
+.BR class ,
+.BR method ,
+and so on) and the name.
+Button 3 on the kind (or on the
+.BR ▸ ,
+.BR ▾ ,
+or the indent) opens or closes the node,
+and on the name (or on the kind of a leaf) plumbs its file and line.
 The window does not scroll as nodes open and close.
 In the tag,
 .B Get

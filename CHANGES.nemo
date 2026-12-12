@@ -157,9 +157,10 @@ asym (new)
 	sends Kcmd+Kup and Kcmd+Kdown).
 	asym tags (or Atags) shows dirs, files, classes and symbols
 	(from ctags) as a tree in root/+Tags (or file+Tags, for
-	$ASYMLOCAL files): button 3 on a node's ▸ or ▾ expands or
-	collapses it (with no scrolling), and elsewhere goes to it;
-	Get, Expand and Collapse in the tag.
+	$ASYMLOCAL files), each line as "▸ kind name" (dir, file,
+	class...): button 3 on the kind expands or collapses it
+	(with no scrolling), and on the name goes to it; Get, Expand
+	and Collapse in the tag.
 	The project root is the nearest dir with GTAGS or .git (an
 	index above a git tree is not used for it).
 
