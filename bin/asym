@@ -1,0 +1,121 @@
+#!/usr/local/plan9/bin/rc
+# asym def|refs symbol - find a symbol with GNU Global, from acme.
+# asym index - index the sources under the current directory.
+# acme runs it for command-F (def) and command-shift-F (refs);
+# command-N and command-P step through the +Syms window.
+# See asym(1).
+rfork e
+ifs=' 	
+'	# rcmain splits on newlines only
+fn usage {
+	echo 'usage: asym def|refs symbol, or asym index' >[1=2]
+	exit usage
+}
+
+# a gtags.conf with universal ctags for the pygments parser,
+# which indexes python (and others) for both defs and uses.
+fn conf {
+	c=$home/lib/asym.gtags.conf
+	if(! test -f $c){
+		uc=()
+		for(p in uctags ctags-universal universal-ctags ctags)
+			if(~ $#uc 0 && $p --version >[2]/dev/null | grep Universal >/dev/null)
+				uc=`{which $p}
+		g=()
+		s=`{gtags --config'='sysconfdir >[2]/dev/null}
+		d=`{gtags --config'='datadir >[2]/dev/null}
+		for(f in $s/gtags.conf $s/gtags/gtags.conf $d/gtags/gtags.conf)
+			if(~ $#g 0 && test -f $f)
+				g=$f
+		if(~ $#uc 0 || ~ $#g 0)
+			c=()
+		if not{
+			mkdir -p $home/lib
+			sed 's|:ctagscom=[^:]*:|:ctagscom='$uc':|' $g >$c
+		}
+	}
+	if(! ~ $#c 0){
+		GTAGSCONF=$c
+		GTAGSLABEL=native-pygments
+	}
+}
+
+# the nearest dir with an index, or else with .git, or else this one
+fn findroot {
+	root=()
+	gitroot=()
+	d=$1
+	while(~ $#root 0 && ! ~ $d / .){
+		if(test -f $d/GTAGS)
+			root=$d
+		if(~ $#gitroot 0 && test -e $d/.git)
+			gitroot=$d
+		d=`{dirname $d}
+	}
+	if(~ $#root 0)
+		root=$gitroot
+	if(~ $#root 0)
+		root=$1
+}
+
+# make or update the index in the current directory
+fn index {
+	if(test -f GTAGS)
+		global -u >[2]/dev/null
+	if not
+		gtags >[2]/dev/null
+}
+
+# the window named $1, made if needed
+fn win {
+	id=`{9p read acme/index | awk '$6 == "'$1'" {print $1; exit}'}
+	if(~ $#id 0){
+		id=`{9p read acme/new/ctl}
+		id=$id(1)
+		echo name $1 | 9p write acme/$id/ctl
+	}
+}
+
+conf
+switch($1){
+case index
+	index
+	exit ''
+case def refs
+	if(! ~ $#* 2)
+		usage
+case *
+	usage
+}
+f=$%
+if(~ $#f 0 || ~ $f '' || ~ $f */+*)
+	f=`{pwd}/x
+if(! ~ $f /*)
+	f=`{pwd}/$f
+findroot `{dirname $f}
+cd $root || exit nodir
+index
+flag=-d
+if(~ $1 refs)
+	flag=-r
+n=`{global --result'='grep $flag -- $2 >[2]/dev/null | wc -l}
+if(~ $n 0){
+	echo asym: $2: no $1 found under $root >[1=2]
+	exit ''
+}
+if(~ $1 def && ~ $n 1){
+	a=`{global --result'='grep $flag -- $2 | awk -F: '{print $1 ":" $2}'}
+	if(plumb -s asym -d edit -w $root $a >[2]/dev/null)
+		exit ''
+}
+# file:line, a tab, and the text, so button 3 (or command-N) opens it
+win $root/+Syms
+echo -n , | 9p write acme/$id/addr
+global --result'='grep $flag -- $2 |
+	awk -F: '{l = $1 ":" $2; print l "\t" substr($0, length(l)+2)}' |
+	9p write acme/$id/data
+echo -n '#0' | 9p write acme/$id/addr
+echo dot'='addr | 9p write acme/$id/ctl
+echo clean | 9p write acme/$id/ctl
+echo show | 9p write acme/$id/ctl
+exit ''

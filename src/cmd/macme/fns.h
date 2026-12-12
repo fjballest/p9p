@@ -34,6 +34,8 @@ Window*	errorwin(Mntdir*, int);
 Window*	errorwinforwin(Window*);
 Runestr cleanrname(Runestr);
 void	run(Window*, char*, Rune*, int, int, char*, char*, int);
+void	symrun(Text*, char*);
+void	symstep(Text*, int);
 void fsysclose(void);
 void	setcurtext(Text*, int);
 int	isfilec(Rune);

@@ -1,0 +1,102 @@
+.TH ASYM 1
+.SH NAME
+asym \- find symbol definitions and uses from acme
+.SH SYNOPSIS
+.B asym
+.B def
+|
+.B refs
+.I symbol
+.br
+.B asym
+.B index
+.SH DESCRIPTION
+.I Asym
+looks up
+.I symbol
+in C, Java, Python (and other) sources with GNU Global's
+.IR global (1),
+using
+.IR gtags (1)
+to keep the index:
+.B def
+finds where it is defined and
+.B refs
+where it is used.
+It is meant to be run by
+.IR acme (1),
+and uses
+.B $%
+(the window's file) to find the project:
+the nearest directory above it with an index
+.RB ( GTAGS ),
+or else with
+.BR .git ,
+or else the file's directory.
+.B asym
+.B index
+makes (or updates) an index in the current directory, to set the project
+root by hand.
+.PP
+Before each look up, the index is made if missing, or else updated
+for the files changed since; that is cheap, and needs no daemon.
+The index reads the files on disk, so put a window before
+looking for what it adds.
+.PP
+A definition found just once is plumbed (to
+.BR edit ).
+Otherwise the results go to the window
+.IB root /+Syms\f1,
+one per line, as
+.IB file : line
+(relative to
+.IR root ),
+a tab, and the text of the line, so that button 3 opens them.
+.PP
+In
+.IR acme ,
+Command-F runs
+.B asym
+.B def
+on the selection, or on the word at the cursor, and
+Command-Shift-F runs
+.B asym
+.BR refs .
+Command-N and Command-P select the next and previous lines in the
+newest
+.B +Syms
+window and open them, as button 3 would.
+.PP
+The first time, it writes
+.BR $home/lib/asym.gtags.conf ,
+a copy of the system
+.B gtags.conf
+using Universal Ctags for the Pygments parser, which indexes uses
+of symbols for Python, not just definitions.
+.SH EXAMPLES
+On macOS, with MacPorts:
+.IP
+.EX
+port install global universal-ctags py-pygments
+.EE
+.SH FILES
+.TF $home/lib/asym.gtags.conf
+.TP
+.B GTAGS
+.TP
+.B GRTAGS
+.TP
+.B GPATH
+the index, at the project root.
+.TP
+.B $home/lib/asym.gtags.conf
+.SH SOURCE
+.B \*9/bin/asym
+.SH SEE ALSO
+.IR acme (1),
+.IR awin (1),
+.IR plumb (1)
+.SH BUGS
+Remove
+.B $home/lib/asym.gtags.conf
+after installing Universal Ctags or a new Global.

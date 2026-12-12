@@ -105,7 +105,9 @@ rpc_shutdown(void)
 	LOG(@"applicationDidFinishLaunching");
 
 	sm = [NSMenu new];
-	[sm addItemWithTitle:@"Toggle Full Screen" action:@selector(toggleFullScreen:) keyEquivalent:@"f"];
+	// nemo: control-command-F, as in other apps; acme uses command-F
+	[[sm addItemWithTitle:@"Toggle Full Screen" action:@selector(toggleFullScreen:) keyEquivalent:@"f"]
+		setKeyEquivalentModifierMask:NSEventModifierFlagCommand|NSEventModifierFlagControl];
 	[sm addItemWithTitle:@"Hide" action:@selector(hide:) keyEquivalent:@"h"];
 	[sm addItemWithTitle:@"Quit" action:@selector(terminate:) keyEquivalent:@"q"];
 	m = [NSMenu new];

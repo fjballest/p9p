@@ -84,6 +84,8 @@ devdraw (macOS)
 
 	The Dock icon is spaceglenda, as in the mac/*.app bundles.
 
+	Control-Command-F toggles full screen (Command-F did).
+
 	The app is named after the window label (e.g., Acme fdp, as
 	set by acme -L) in the menu bar and Activity Monitor, instead
 	of devdraw. The name is set again once the app ends launching
@@ -125,6 +127,16 @@ awin (new)
 	on acme/index) and go there: it writes focus to its ctl,
 	which shows the window, even if hidden, and moves the mouse
 	to it. Command-O in acme and macme runs it. See awin(1).
+
+asym (new)
+	Find symbol definitions (asym def) and uses (asym refs) in
+	C, Java, Python and other sources with GNU Global, keeping
+	the index at the project root (nearest GTAGS or .git) and
+	updating it by mtime on each look up. One definition is
+	plumbed; else the results go to root/+Syms. In acme and
+	macme, Command-F and Command-Shift-F run it on the word at
+	the cursor, and Command-N and Command-P select the next and
+	previous line in +Syms and open it. See asym(1).
 
 9font (new)
 	Choose a font from a list (fontsrv fonts, or font files),

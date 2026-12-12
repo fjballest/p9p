@@ -818,6 +818,19 @@ texttype(Text *t, Rune r)
 		typecommit(t);
 		run(nil, estrdup("awin"), nil, 0, FALSE, nil, nil, FALSE);
 		return;
+	case Kcmd+'f':	// nemo: %F: definition of the symbol (see asym(1))
+		typecommit(t);
+		symrun(t, "def");
+		return;
+	case Kcmd+'F':	// nemo: %-shift-F: its uses
+		typecommit(t);
+		symrun(t, "refs");
+		return;
+	case Kcmd+'n':	// nemo: %N, %P: next, previous line in +Syms
+	case Kcmd+'p':
+		typecommit(t);
+		symstep(t, r == Kcmd+'n' ? 1 : -1);
+		return;
 	case Kcmd+'v':	/* %V: paste */
 		typecommit(t);
 		if(t->what == Body){

@@ -950,3 +950,121 @@ new(Text *et, Text *t, Text *argt, int flag1, int flag2, Rune *arg, int narg)
 		arg = skipbl(a, na, &narg);
 	}
 }
+
+// nemo: symbols, with asym(1).
+// Run asym cmd with the selection or the word at dot.
+void
+symrun(Text *t, char *cmd)
+{
+	uint q0, q1, nc;
+	Runestr dir;
+	Rune *r;
+	char *s;
+	int i;
+
+	q0 = t->q0;
+	q1 = t->q1;
+	nc = t->file->b.nc;
+	if(q0 == q1){
+		while(q0 > 0 && isalnum(textreadc(t, q0-1)))
+			q0--;
+		while(q1 < nc && isalnum(textreadc(t, q1)))
+			q1++;
+	}
+	if(q0 == q1 || q1-q0 > 256)
+		return;
+	r = runemalloc(q1-q0);
+	bufread(&t->file->b, q0, r, q1-q0);
+	for(i=0; i<q1-q0; i++)
+		if(!isalnum(r[i]) && r[i]!='.'){
+			free(r);
+			return;	// not a symbol: no quoting needed
+		}
+	s = smprint("asym %s %.*S", cmd, q1-q0, r);
+	free(r);
+	if(s == nil)
+		return;
+	dir = dirname(t, nil, 0);
+	if(dir.nr==1 && dir.r[0]=='.'){	/* sigh */
+		free(dir.r);
+		dir.r = nil;
+		dir.nr = 0;
+	}
+	if(t->w)
+		incref(&t->w->ref);
+	run(t->w, s, dir.r, dir.nr, TRUE, nil, nil, FALSE);
+}
+
+// the newest window named .../+Syms
+static Window*
+symwin(void)
+{
+	static Rune Lsyms[] = { '+', 'S', 'y', 'm', 's', 0 };
+	Window *w, *sw;
+	Column *c;
+	int i, j, n;
+
+	sw = nil;
+	for(i=0; i<row.ncol; i++){
+		c = row.col[i];
+		for(j=0; j<c->nw; j++){
+			w = c->w[j];
+			n = w->body.file->nname;
+			if(n >= 5 && runeeq(w->body.file->name+n-5, 5, Lsyms, 5))
+			if(sw == nil || w->id > sw->id)
+				sw = w;
+		}
+	}
+	return sw;
+}
+
+// Select the next (or previous) line in +Syms and look
+// at its file:line, as button 3 would.
+void
+symstep(Text *t, int dir)
+{
+	Window *sw;
+	Text *b;
+	uint s, e, a, nc;
+
+	if((sw = symwin()) == nil)
+		return;
+	if(sw != t->w)
+		winlock(sw, 'K');
+	b = &sw->body;
+	nc = b->file->b.nc;
+	if(b->q0 == b->q1)	// none yet: the first or the last
+		s = dir > 0 ? 0 : nc;
+	else{
+		s = b->q0;
+		while(s > 0 && textreadc(b, s-1) != '\n')
+			s--;
+		if(dir > 0){
+			while(s < nc && textreadc(b, s) != '\n')
+				s++;
+			s++;
+		}
+	}
+	if(dir < 0){
+		if(s == 0)
+			goto Out;
+		s--;
+		while(s > 0 && textreadc(b, s-1) != '\n')
+			s--;
+	}
+	if(s >= nc)
+		goto Out;
+	for(e = s; e < nc && textreadc(b, e) != '\n'; e++)
+		;
+	for(a = s; a < e && textreadc(b, a) != '\t' && textreadc(b, a) != ' '; a++)
+		;
+	textsetselect(b, s, e);
+	textshow(b, s, e, TRUE);
+	if(a > s)
+		look3(b, s, a, FALSE, FALSE);
+	// look3 may move it; this is the line we are at
+	textsetselect(b, s, e);
+Out:
+	if(sw != t->w)
+		winunlock(sw);
+}
