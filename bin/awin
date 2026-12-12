@@ -2,6 +2,9 @@
 # awin - pick an acme window by name, typing part of it, and go there.
 # acme runs it for command-O.
 rfork e
-w=`{9p read acme/index | awk '{print $6 " !echo " $1}' | 9menu -s -l awin}
+w=`{9p read acme/index | awk '{print $6 " !echo " $1}' |
+	9menu -s -l awin >[2]/dev/null}
+# nothing chosen (Escape, or no Return) is not an error
 if(~ $#w 1)
-	echo focus | 9p write acme/$w/ctl
+	echo focus | 9p write acme/$w/ctl >[2]/dev/null
+exit ''
