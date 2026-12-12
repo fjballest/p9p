@@ -139,9 +139,13 @@ asym (new)
 	previous line in +Syms and open it. See asym(1).
 	In git trees it indexes only what git knows (not build
 	output), one index at a time; a symbol not indexed as such
-	(eg., a local) is shown where else it appears. For Pascal
-	(.p, .pas) it looks just in that file, with no index, for
-	headings, consts, types, vars, fields and parameters.
+	(eg., a local) is shown where else it appears. Files with
+	an extension in $ASYMLOCAL (default '.p;.pas') are looked at
+	alone, with no index (ctags; for Pascal: headings, consts,
+	types, vars, fields and parameters, ignoring case).
+	asym up and down find superclasses and subclasses (Python,
+	Java); Command-Up and Command-Down run them (devdraw/mac
+	sends Kcmd+Kup and Kcmd+Kdown).
 
 9font (new)
 	Choose a font from a list (fontsrv fonts, or font files),

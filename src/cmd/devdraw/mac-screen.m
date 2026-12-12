@@ -1115,6 +1115,8 @@ rpc_setmouse(Client *c, Point p)
 			k += 'A' - 'a';
 		if(' '<=k && k<='~')
 			k += Kcmd;
+		if(k == Kup || k == Kdown)	// nemo: for acme (see asym)
+			k += Kcmd;
 	}
 	if(k>0)
 		gfx_keystroke(self.client, k);

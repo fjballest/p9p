@@ -818,6 +818,14 @@ texttype(Text *t, Rune r)
 		typecommit(t);
 		symrun(t, "refs");
 		return;
+	case Kcmd+Kup:	// nemo: %-up, %-down: superclasses, subclasses
+		typecommit(t);
+		symrun(t, "up");
+		return;
+	case Kcmd+Kdown:
+		typecommit(t);
+		symrun(t, "down");
+		return;
 	case Kcmd+'n':	// nemo: %N, %P: next, previous line in +Syms
 	case Kcmd+'p':
 		typecommit(t);

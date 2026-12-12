@@ -6,6 +6,10 @@ asym \- find symbol definitions and uses from acme
 .B def
 |
 .B refs
+|
+.B up
+|
+.B down
 .I symbol
 .br
 .B asym
@@ -20,9 +24,14 @@ using
 .IR gtags (1)
 to keep the index:
 .B def
-finds where it is defined and
+finds where it is defined,
 .B refs
-where it is used.
+where it is used,
+.B up
+the definitions of the classes it extends (or implements), and
+.B down
+the classes that extend it, for Python and Java
+(a class heading on a single line).
 It is meant to be run by
 .IR acme (1),
 and uses
@@ -52,14 +61,19 @@ indexes, others say so and do nothing.
 A symbol not indexed as such (eg., a local)
 is shown wherever else it is found.
 .PP
-Pascal programs are usually a single file, so for a
-.B .p
-or
-.B .pas
-file there is no index:
-.I asym
-looks just in that file, ignoring case.
-Declarations are
+Files with an extension listed in
+.BR $ASYMLOCAL ,
+separated by
+.BR ; ,
+are looked at alone, with no index
+(the default is
+.BR .p;.pas ,
+as Pascal programs are usually a single file).
+Definitions are those
+.IR ctags (1)
+finds in the file, and uses are lines with the name.
+For Pascal, case is ignored, and
+declarations are
 .BR program ,
 .B procedure
 and
@@ -91,7 +105,12 @@ Command-F runs
 on the selection, or on the word at the cursor, and
 Command-Shift-F runs
 .B asym
-.BR refs .
+.BR refs ,
+and Command-Up and Command-Down run
+.B asym
+.B up
+and
+.BR down .
 Command-N and Command-P select the next and previous lines in the
 newest
 .B +Syms
@@ -104,6 +123,14 @@ a copy of the system
 using Universal Ctags for the Pygments parser, which indexes uses
 of symbols for Python, not just definitions.
 .SH EXAMPLES
+In
+.BR $home/lib/profile ,
+to look at Pascal and Oberon sources alone:
+.IP
+.EX
+ASYMLOCAL='.p;.pas;.mod'
+.EE
+.PP
 On macOS, with MacPorts:
 .IP
 .EX
