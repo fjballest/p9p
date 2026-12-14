@@ -646,3 +646,54 @@ hascolfor(void)
 	}
 	return found;
 }
+
+static int
+isblankr(Rune c)
+{
+	return c==' ' || c=='\t' || c=='\n';
+}
+
+// nemo: the column whose tag has ColFor re, with re matching
+// the name r, as executing it would move a window so named
+// there; nil if none
+Column*
+colforname(Rune *r, int nr)
+{
+	static Rune Lcolfor[] = { 'C', 'o', 'l', 'F', 'o', 'r', 0 };
+	Column *c;
+	Rangeset s;
+	Rune *t, *e;
+	int i, j, k, n, ok;
+
+	for(i=0; i<row.ncol; i++){
+		c = row.col[i];
+		textcommit(&c->tag, TRUE);	// what was typed there
+		n = c->tag.file->b.nc;
+		t = runemalloc(n+1);
+		bufread(&c->tag.file->b, 0, t, n);
+		for(j=0; j+6<n; j++){
+			if(!runeeq(t+j, 6, Lcolfor, 6) || !isblankr(t[j+6]))
+				continue;
+			if(j>0 && !isblankr(t[j-1]))
+				continue;
+			for(j+=6; j<n && isblankr(t[j]); j++)
+				;
+			for(k=j; k<n && !isblankr(t[k]); k++)
+				;
+			e = t+j;
+			if(k-j>=2 && t[j]=='/' && t[k-1]=='/'){
+				e++;
+				k--;
+			}
+			t[k] = 0;
+			ok = *e && rxcompile(e) && rxexecute(nil, r, 0, nr, &s);
+			if(ok){
+				free(t);
+				return c;
+			}
+			j = k;
+		}
+		free(t);
+	}
+	return nil;
+}

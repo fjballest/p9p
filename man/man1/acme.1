@@ -274,7 +274,14 @@ appear in a window named
 where
 .I directory
 is identified by the context of the command.
-These error windows are created when needed.
+These error windows are created when needed,
+in the column whose tag has a
+.B ColFor
+expression matching their name (eg.,
+.BR "ColFor Errors" ),
+or else in the last column.
+When output goes to an error window that is not the last in its
+column, it is moved there, to give it room.
 .SS "Mouse button 1
 Mouse button 1 selects text just as in
 .MR sam 1

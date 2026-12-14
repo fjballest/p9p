@@ -39,6 +39,10 @@ acme
 	and last columns have ColFor after Delcol, and Load adds it
 	to the first one if no column has it.
 
+	A new +Errors window goes to the column with a ColFor
+	matching its name, or else to the last one; one getting
+	output is moved to the end of its column, to have room.
+
 	Load fixes the row tag it restores: the names before Newcol
 	are those of the commands running now, Hide and Show are
 	added if missing, and only expressions with windows hidden

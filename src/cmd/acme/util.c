@@ -79,6 +79,7 @@ Window*
 errorwin1(Rune *dir, int ndir, Rune **incl, int nincl)
 {
 	Window *w;
+	Column *c;
 	Rune *r;
 	int i, n;
 	static Rune Lpluserrors[] = { '+', 'E', 'r', 'r', 'o', 'r', 's', 0 };
@@ -92,13 +93,22 @@ errorwin1(Rune *dir, int ndir, Rune **incl, int nincl)
 	n += 7;
 	w = lookfile(r, n);
 	if(w == nil){
-		if(row.ncol == 0)
-			if(rowadd(&row, nil, -1) == nil)
-				error("can't create column to make error window");
-		w = coladd(row.col[row.ncol-1], nil, nil, -1);
+		// nemo: in the column for it (ColFor), or the last one
+		c = colforname(r, n);
+		if(c == nil){
+			if(row.ncol == 0)
+				if(rowadd(&row, nil, -1) == nil)
+					error("can't create column to make error window");
+			c = row.col[row.ncol-1];
+		}
+		w = coladd(c, nil, nil, -1);
 		w->filemenu = FALSE;
 		winsetname(w, r, n);
 		xfidlog(w, "new");
+	}else if((c = w->col) != nil && !ishidden(w) && c->w[c->nw-1] != w){
+		// nemo: the last in its column, to see the errors
+		colclose(c, w, FALSE);
+		coladd(c, w, nil, -1);
 	}
 	free(r);
 	for(i=nincl; --i>=0; ){
