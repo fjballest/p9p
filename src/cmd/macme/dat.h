@@ -275,6 +275,7 @@ struct Window
 	Column	*hidecol;	// nemo: column it was in, if hidden (see Hide)
 	double	hidey;	// and where in it
 	Rune	*hidexpr;	// the expression that hid it
+	int		errwho;	// nemo: who last moved it, if +Errors
 	Xfid		*eventx;
 	char		*events;
 	int		nevents;

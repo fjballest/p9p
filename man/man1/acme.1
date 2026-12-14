@@ -280,8 +280,9 @@ in the column whose tag has a
 expression matching their name (eg.,
 .BR "ColFor Errors" ),
 or else in the last column.
-When output goes to an error window that is not the last in its
-column, it is moved there, to give it room.
+When a command first writes to an error window that is not the
+last in its column, it is moved there, to give it room;
+later output from the same command leaves it where it is.
 .SS "Mouse button 1
 Mouse button 1 selects text just as in
 .MR sam 1

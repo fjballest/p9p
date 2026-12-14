@@ -75,8 +75,11 @@ error(char *s)
 	threadexitsall(nil);
 }
 
+// nemo: who is the writer: a command (its Mntdir id), a window
+// (minus its id, minus 1), or acme (-1). The window moves to the
+// end of its column once per writer (always for acme).
 Window*
-errorwin1(Rune *dir, int ndir, Rune **incl, int nincl)
+errorwin1(Rune *dir, int ndir, Rune **incl, int nincl, int who)
 {
 	Window *w;
 	Column *c;
@@ -105,11 +108,15 @@ errorwin1(Rune *dir, int ndir, Rune **incl, int nincl)
 		w->filemenu = FALSE;
 		winsetname(w, r, n);
 		xfidlog(w, "new");
-	}else if((c = w->col) != nil && !ishidden(w) && c->w[c->nw-1] != w){
+	}else if((c = w->col) != nil && !ishidden(w) && w->errwho != who){
 		// nemo: the last in its column, to see the errors
-		colclose(c, w, FALSE);
-		coladd(c, w, nil, -1);
+		if(c->w[c->nw-1] != w){
+			colclose(c, w, FALSE);
+			coladd(c, w, nil, -1);
+		}
 	}
+	if(who != -1)
+		w->errwho = who;
 	free(r);
 	for(i=nincl; --i>=0; ){
 		n = runestrlen(incl[i]);
@@ -129,9 +136,9 @@ errorwin(Mntdir *md, int owner)
 
 	for(;;){
 		if(md == nil)
-			w = errorwin1(nil, 0, nil, 0);
+			w = errorwin1(nil, 0, nil, 0, -1);
 		else
-			w = errorwin1(md->dir, md->ndir, md->incl, md->nincl);
+			w = errorwin1(md->dir, md->ndir, md->incl, md->nincl, md->id);
 		winlock(w, owner);
 		if(w->col != nil)
 			break;
@@ -149,11 +156,12 @@ errorwin(Mntdir *md, int owner)
 Window*
 errorwinforwin(Window *w)
 {
-	int i, n, nincl, owner;
+	int i, n, nincl, owner, who;
 	Rune **incl;
 	Runestr dir;
 	Text *t;
 
+	who = -w->id - 1;
 	t = &w->body;
 	dir = dirname(t, nil, 0);
 	if(dir.nr==1 && dir.r[0]=='.'){	/* sigh */
@@ -174,7 +182,7 @@ errorwinforwin(Window *w)
 	owner = w->owner;
 	winunlock(w);
 	for(;;){
-		w = errorwin1(dir.r, dir.nr, incl, nincl);
+		w = errorwin1(dir.r, dir.nr, incl, nincl, who);
 		winlock(w, owner);
 		if(w->col != nil)
 			break;

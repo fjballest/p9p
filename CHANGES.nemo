@@ -40,8 +40,9 @@ acme
 	to the first one if no column has it.
 
 	A new +Errors window goes to the column with a ColFor
-	matching its name, or else to the last one; one getting
-	output is moved to the end of its column, to have room.
+	matching its name, or else to the last one. It is moved to
+	the end of its column, to have room, on the first output of
+	each command (not on the rest of it).
 
 	Load fixes the row tag it restores: the names before Newcol
 	are those of the commands running now, Hide and Show are
