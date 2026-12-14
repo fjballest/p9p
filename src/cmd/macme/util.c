@@ -75,11 +75,12 @@ error(char *s)
 	threadexitsall(nil);
 }
 
-// nemo: who is the writer: a command (its Mntdir id), a window
-// (minus its id, minus 1), or acme (-1). The window moves to the
-// end of its column once per writer (always for acme).
+// nemo: the window moves to the end of its column, to be seen,
+// once for each writer, that keeps in *moved that it did so
+// (a command, or a window writing its errors file); always if
+// moved is nil (acme itself).
 Window*
-errorwin1(Rune *dir, int ndir, Rune **incl, int nincl, int who)
+errorwin1(Rune *dir, int ndir, Rune **incl, int nincl, int *moved)
 {
 	Window *w;
 	Column *c;
@@ -108,15 +109,15 @@ errorwin1(Rune *dir, int ndir, Rune **incl, int nincl, int who)
 		w->filemenu = FALSE;
 		winsetname(w, r, n);
 		xfidlog(w, "new");
-	}else if((c = w->col) != nil && !ishidden(w) && w->errwho != who){
-		// nemo: the last in its column, to see the errors
-		if(c->w[c->nw-1] != w){
+	}else if(moved == nil || !*moved){
+		c = w->col;
+		if(c != nil && !ishidden(w) && c->w[c->nw-1] != w){
 			colclose(c, w, FALSE);
 			coladd(c, w, nil, -1);
 		}
 	}
-	if(who != -1)
-		w->errwho = who;
+	if(moved != nil)
+		*moved = TRUE;
 	free(r);
 	for(i=nincl; --i>=0; ){
 		n = runestrlen(incl[i]);
@@ -136,9 +137,10 @@ errorwin(Mntdir *md, int owner)
 
 	for(;;){
 		if(md == nil)
-			w = errorwin1(nil, 0, nil, 0, -1);
+			w = errorwin1(nil, 0, nil, 0, nil);
 		else
-			w = errorwin1(md->dir, md->ndir, md->incl, md->nincl, md->id);
+			w = errorwin1(md->dir, md->ndir, md->incl, md->nincl,
+				&md->errmoved);
 		winlock(w, owner);
 		if(w->col != nil)
 			break;
@@ -156,12 +158,12 @@ errorwin(Mntdir *md, int owner)
 Window*
 errorwinforwin(Window *w)
 {
-	int i, n, nincl, owner, who;
+	int i, n, nincl, owner, *moved;
 	Rune **incl;
 	Runestr dir;
 	Text *t;
 
-	who = -w->id - 1;
+	moved = &w->errmoved;
 	t = &w->body;
 	dir = dirname(t, nil, 0);
 	if(dir.nr==1 && dir.r[0]=='.'){	/* sigh */
@@ -182,7 +184,7 @@ errorwinforwin(Window *w)
 	owner = w->owner;
 	winunlock(w);
 	for(;;){
-		w = errorwin1(dir.r, dir.nr, incl, nincl, who);
+		w = errorwin1(dir.r, dir.nr, incl, nincl, moved);
 		winlock(w, owner);
 		if(w->col != nil)
 			break;
