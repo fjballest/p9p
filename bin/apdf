@@ -462,8 +462,10 @@ fn event {
 					page=`{expr $page - 1}
 			}
 		}
-	case *
+	case l L r R
 		winwriteevent $*
+	# others (e.g., typing in the tag) are not sent back:
+	# acme takes back only x, l and r events
 	}
 }
 
