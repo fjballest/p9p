@@ -201,6 +201,19 @@ the buttons (1, 2, 4), as the event text, so that
 .IR acmeevent (1)
 reports it as the text.
 .PP
+Two placement rules differ from
+.IR acme .
+A window opened while the window last clicked shows an image
+(e.g., a file plumbed from
+.IR apdf )
+goes to the next column (or the previous one, in the last column),
+so that the image stays in sight.
+When a window is deleted and the window that would get its space
+shows just its tag, the space goes instead to the first window
+below it (or else above it) that shows its body,
+and the tag-only windows in between move to keep
+showing just their tags.
+.PP
 .I Apdf
 shows a page of a PDF
 .I file
