@@ -14,8 +14,13 @@
  * tap (smart zoom, from devdraw) come as zoomtap; the next image
  * keeps the tapped point under the mouse. With pagekeys, space
  * scrolls down, and sends pgdown once the end of the image is
- * shown. The ctl message showat y scrolls to show the image
- * line y (e.g., a match found by the client).
+ * shown, and backspace scrolls up, and sends pgup (shown from
+ * its end) once the start is shown; digits and Return send
+ * "goto n". The ctl message showat y scrolls to show the image
+ * line y (e.g., a match found by the client), keep makes the next
+ * image keep the scroll position (e.g., to highlight text on it),
+ * and selects adds the count of B1 clicks in a row to clicks
+ * ("1 n" instead of "1") and sends Cmd-A as selall.
  * Reading the image file gives the size of the panel and of
  * the image, to fit the image to the panel.
  * nemo
@@ -189,6 +194,7 @@ waitup(void)
 }
 
 static int imgkey(Window*, char*);
+static void imgclick(Window*, Point, Point, int);
 
 static uint
 ms(void)
@@ -203,6 +209,8 @@ enum {
 	Zoomwait = 250,	// ms without shift-wheel events to zoom
 	Busymax = 3000,	// ms to wait for the image after a gesture
 	Dropwait = 400,	// ms without gestures to take them again
+	Clickgap = 500,	// ms between clicks in a row (as in acme)
+	Clickmax = 4,	// clicks in a row counted
 };
 
 // The client takes a while to draw the image for a gesture (a page
@@ -448,13 +456,36 @@ imgmouse(Window *w, Mouse *m)
 			winevent(w, "I%d %d 0 %d %s\n", s.min.x, s.min.y, utflen(buf), buf);
 			return;
 		}
-		winevent(w, "I%d %d 0 1 1\n", p.x, p.y);
-		waitup();
+		imgclick(w, p, m->xy, 1);
 		return;
 	}
+	imgclick(w, p, m->xy, m->buttons & 7);
+}
+
+// send a click on the image point p (at the screen point xy)
+// with buttons b; with selects, B1 clicks in a row (double,
+// triple...) come as "1 n".
+static void
+imgclick(Window *w, Point p, Point xy, int b)
+{
+	uint now;
+	char buf[16];
+
+	now = ms();
+	if(w->selects && b == 1){
+		if(now - w->clickt < Clickgap && w->nclick < Clickmax &&
+		   abs(xy.x - w->clickxy.x) <= 4 && abs(xy.y - w->clickxy.y) <= 4)
+			w->nclick++;
+		else
+			w->nclick = 1;
+		w->clickt = now;
+		w->clickxy = xy;
+		snprint(buf, sizeof buf, "1 %d", w->nclick);
+	}else
+		snprint(buf, sizeof buf, "%d", b);
 	// the buttons go in the text: in the flag, 2 would mean
 	// an expansion follows (see acme(4))
-	winevent(w, "I%d %d 0 1 %d\n", p.x, p.y, m->buttons & 7);
+	winevent(w, "I%d %d 0 %d %s\n", p.x, p.y, utflen(buf), buf);
 	waitup();
 }
 
@@ -478,6 +509,7 @@ int
 imgtype(Window *w, Rune r)
 {
 	int h, page;
+	char buf[32];
 
 	if(w->pagekeys)
 		switch(r){
@@ -490,10 +522,45 @@ imgtype(Window *w, Rune r)
 		case Kend:
 			return imgkey(w, "end");
 		case ' ':
-			if(imgatend(w))
-				return imgkey(w, "pgdown");
-			break;
+			if(!imgatend(w))
+				break;
+			if(!imgbusy(w))
+				imggesture(w, "pgdown");
+			return 1;
+		case Kbs:
+			if(w->npageno > 0){
+				w->pageno /= 10;
+				w->npageno--;
+				return 1;
+			}
+			if(w->imgoff.y > 0)
+				break;
+			if(!imgbusy(w)){
+				w->imgend = TRUE;
+				w->overt = ms();
+				imggesture(w, "pgup");
+			}
+			return 1;
+		case '\n':
+			if(w->npageno == 0)
+				return 1;
+			snprint(buf, sizeof buf, "goto %d", w->pageno);
+			w->pageno = 0;
+			w->npageno = 0;
+			return imgkey(w, buf);
+		case Kesc:
+			w->pageno = 0;
+			w->npageno = 0;
+			return 1;
+		default:
+			if(r >= '0' && r <= '9' && w->npageno < 6){
+				w->pageno = 10*w->pageno + r - '0';
+				w->npageno++;
+				return 1;
+			}
 		}
+	if(w->selects && r == Kcmd+'a')
+		return imgkey(w, "selall");
 	h = w->body.fr.font->height;
 	page = Dy(imgrect(w)) - h;
 	switch(r){
@@ -510,6 +577,7 @@ imgtype(Window *w, Rune r)
 		imgscroll(w, page);
 		break;
 	case Kpgup:
+	case Kbs:
 		imgscroll(w, -page);
 		break;
 	case Khome:
@@ -557,14 +625,18 @@ imgload(Window *w)
 		snprint(err, sizeof err, "bad image: %r");
 		return err;
 	}
-	w->imgoff = ZP;
-	if(w->tapped && w->img != nil && Dx(w->img->r) > 0 && Dy(w->img->r) > 0){
-		w->imgoff.x = (vlong)w->tapimg.x*Dx(i->r)/w->tapsz.x - w->tapscr.x;
-		w->imgoff.y = (vlong)w->tapimg.y*Dy(i->r)/w->tapsz.y - w->tapscr.y;
-	}else if(w->imgend && ms() - w->overt < 5000)
-		w->imgoff.y = Dy(i->r);	// clamped when drawn
+	// the offset is clamped when drawn
+	if(!w->keepoff){
+		w->imgoff = ZP;
+		if(w->tapped && w->img != nil && Dx(w->img->r) > 0 && Dy(w->img->r) > 0){
+			w->imgoff.x = (vlong)w->tapimg.x*Dx(i->r)/w->tapsz.x - w->tapscr.x;
+			w->imgoff.y = (vlong)w->tapimg.y*Dy(i->r)/w->tapsz.y - w->tapscr.y;
+		}else if(w->imgend && ms() - w->overt < 5000)
+			w->imgoff.y = Dy(i->r);
+	}
 	w->tapped = FALSE;
 	w->imgend = FALSE;
+	w->keepoff = FALSE;
 	w->busy = 0;
 	if(w->img != nil)
 		freeimage(w->img);
@@ -586,8 +658,12 @@ imgfree(Window *w)
 	w->pagekeys = FALSE;
 	w->sweeps = FALSE;
 	w->zoomtaps = FALSE;
+	w->selects = FALSE;
 	w->tapped = FALSE;
 	w->imgend = FALSE;
+	w->keepoff = FALSE;
+	w->npageno = 0;
+	w->pageno = 0;
 }
 
 // panel and image sizes, for the image file

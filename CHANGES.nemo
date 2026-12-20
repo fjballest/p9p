@@ -191,8 +191,8 @@ macme, apdf, aimg (new, prototype)
 	(Next, Prev, PgUp, PgDn, Home, End, Z+, Z-, Z! to fit
 	the page width to the window, and Z!! (not in the tag)
 	to fit the whole page; pages start fit to the width,
-	and gs pages are antialiased; clicks follow links, or
-	go to the previous (B1) or next (B3) page; sweeping with
+	and gs pages are antialiased; clicks follow links (see
+	below for the rest); sweeping with
 	B1 snarfs the text in the rectangle, and Text shows the
 	page text; Get reloads the file and OS opens it with the
 	system viewer, as in aimg; a double tap zooms in and out,
@@ -202,7 +202,15 @@ macme, apdf, aimg (new, prototype)
 	the zoom commands are Z+, Z- and Z!; B3 on text in the
 	tag, or Look text, goes to the next page with it and
 	highlights it, scrolled into view (ctl showat y); space
-	scrolls down, and turns the page at its end), aimg shows image files (Z+,
+	scrolls down, and turns the page at its end, backspace
+	the same backwards, and a number and Return go to that
+	page; B1 near the left, right, top or bottom of a page
+	goes to the previous, next, first or last page; double,
+	triple and quadruple clicks select (highlight and snarf)
+	a word, line or paragraph, and Cmd-A the page (ctl selects
+	and keep); B3 plumbs a file name, or else goes to the next
+	page with the word; links and file names are plumbed from
+	the PDF's directory), aimg shows image files (Z+,
 	Z-, Z!), and aweb shows web pages rendered by a
 	headless Chrome (clicks follow links; Links, Back,
 	Reload, More, Z+, Z-, and Login to log in to a site

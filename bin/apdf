@@ -2,15 +2,22 @@
 # apdf [-r dpi] file [page] - show a PDF in a macme window, a page at a time.
 # Next and Prev in the tag (or PgDn and PgUp, Home and End) move
 # through the pages; space scrolls down, and goes to the next page
-# once the end of the page is shown. Z+ and Z- scale the pages,
-# Z! fits the page width to the window, and Z!! (not in the tag)
-# fits the whole page.
+# once the end of the page is shown, and backspace scrolls up, and
+# goes to the end of the previous page; a page number and Return
+# go to that page. Z+ and Z- scale the pages, Z! fits the page
+# width to the window, and Z!! (not in the tag) fits the whole page.
 # Pages are rendered with mutool, pdftoppm, or gs, whichever is
 # found first (mutool looks best: port install mupdf).
 # Without -r, the first page shown is fit to the window width.
-# A click on a link follows it (plumbing it if it is not a page of
-# the document; needs mutool); elsewhere, B1 goes to the previous
-# page and B3 to the next. Sweeping with B1 snarfs the text in the
+# A click on a link follows it (plumbing it, from the directory of
+# the file, if it is not a page of the document; needs mutool).
+# Elsewhere, B1 near the left or right edge of the page goes to the
+# previous or next page, and near its top or bottom to the first or
+# last one. A double click selects a word, a triple click a line,
+# four clicks a paragraph, and Cmd-A the page: the text is
+# highlighted and put in the snarf buffer. B3 on a file name
+# (e.g., foo.c:42) plumbs it, and on another word goes to the next
+# page with it. Sweeping with B1 snarfs the text in the
 # rectangle, and Text shows the text of the page in a window.
 # Get reads the file again, and OS opens it with the system's viewer.
 # A double tap zooms in on the page, and another one zooms back out.
@@ -21,6 +28,7 @@
 # B3 on text in the tag (or Look text) goes to the next page with
 # that text, highlighted (needs mutool; with pdftotext, only goes
 # to the page); if no page has it, acme looks for it as usual.
+# Selecting text needs mutool.
 . $PLAN9/lib/acme.rc
 ifs=' 	
 '
@@ -82,10 +90,9 @@ fn render {
 		echo apdf: no mutool, pdftoppm, or gs >[1=2]
 		exit render
 	}
-	rm -f $tmp.y
-	if(~ $page $hitpage && has mutool)
-		mutool run $PLAN9/lib/apdffind.js draw $f $page $res \
-			$tmp.png $hit >$tmp.y >[2]$tmp.err
+	if(~ $page $selpage && ! ~ $#sel 0 && has mutool)
+		mutool run $PLAN9/lib/apdftext.js draw $f $page $res \
+			$tmp.png $sel >[2]$tmp.err
 	if(! test -s $tmp.png && has mutool)
 		mutool draw -q -r $res -o $tmp.png $f $page >>[2]$tmp.err
 	if(! test -s $tmp.png && has pdftoppm)
@@ -102,15 +109,59 @@ fn render {
 		png -t $tmp.png | winwrite image
 		rm -f $tmp.png $tmp.err
 		# scroll to the match just found
-		if(~ $tohit yes && test -s $tmp.y)
-			winctl showat `{cat $tmp.y}
+		if(~ $tohit yes && ~ $page $selpage && ! ~ $#sel 0)
+			winctl showat `{topx $sel(2)}
 		tohit=()
-		rm -f $tmp.y
 		# so Dump and Load bring the window back as it is
 		winctl dump apdf -r $res $f $page
 		links
 		status=''
 	}
+}
+
+# render the page again, keeping the scroll (e.g., to show
+# a selection)
+fn redraw {
+	winctl keep
+	render
+}
+
+# go to page $1, if there is such a page and it is not this one
+fn gopage {
+	if(~ $1 [0-9]* && ! ~ $1 0 $page){
+		o=$page
+		page=$1
+		if(! render){
+			page=$o
+			status=nopage
+		}
+	}
+}
+
+fn nextpage {
+	gopage `{expr $page + 1}
+}
+
+fn prevpage {
+	gopage `{expr $page - 1}
+}
+
+fn lastpage {
+	gopage `{npages}
+}
+
+# points (as in the PDF) for the pixels $* (at $res)
+fn topt {
+	echo $* | awk -v 'r='$res '{
+		for(i = 1; i <= NF; i++)
+			printf "%s%.1f", (i > 1) ? " " : "", $i*72/r
+		printf "\n"
+	}'
+}
+
+# pixels (at $res) for the points $1
+fn topx {
+	echo $1 | awk -v 'r='$res '{ print int($1*r/72) }'
 }
 
 # render again at the resolution that fits the page width
@@ -142,16 +193,122 @@ fn linkat {
 fn follow {
 	switch($1){
 	case '#'*
-		p=`{echo $1 | sed 's/^#//'}
-		if(! ~ $p $page){
-			o=$page
-			page=$p
-			if(! render)
-				page=$o
-		}
+		gopage `{echo $1 | sed 's/^#//'}
 	case *
-		plumb $1
+		if(! plumbit $1)
+			echo apdf: $1: cannot plumb >[1=2]
 	}
+}
+
+# plumb $1 from the directory of the file (a file: URL as a path),
+# so that documents can refer to files near them
+fn plumbit {
+	plumb -s apdf -w $dir `{echo $1 | sed 's,^file://,,'} >[2]/dev/null
+}
+
+# where the point $1 $2 (pixels) is in the page:
+# left, right, top, bottom (near those edges), or middle
+fn zone {
+	winread image | awk -v 'x='$1 -v 'y='$2 '{
+		if($3 <= 0 || $4 <= 0)
+			print "middle"
+		else if(x < $3/8)
+			print "left"
+		else if(x > $3*7/8)
+			print "right"
+		else if(y < $4/10)
+			print "top"
+		else if(y > $4*9/10)
+			print "bottom"
+		else
+			print "middle"
+	}'
+}
+
+# the text unit $1 (see apdftext.js) at $2 $3 (pixels) in $tmp.sel:
+# its rectangles (points), a line with -, and the text
+fn textat {
+	rm -f $tmp.sel
+	if(has mutool)
+		mutool run $PLAN9/lib/apdftext.js select $f $page \
+			`{topt $2 $3} $1 >$tmp.sel >[2]/dev/null
+	test -s $tmp.sel
+}
+
+# select the text unit $1 at $2 $3 (pixels): highlight it
+# and put it in the snarf buffer
+fn selectat {
+	if(! has mutool)
+		echo apdf: selecting text needs mutool >[1=2]
+	if not if(textat $*){
+		s=`{sed '/^-$/,$d' $tmp.sel}
+		if(! ~ $#s 0){
+			sed '1,/^-$/d' $tmp.sel |
+				awk '{ printf "%s%s", (NR > 1) ? "\n" : "", $0 }' |
+				snarf
+			sel=($s)
+			selpage=$page
+			redraw
+		}
+	}
+	rm -f $tmp.sel
+	status=''
+}
+
+# remove the selection
+fn unselect {
+	if(! ~ $#sel 0){
+		sel=()
+		if(~ $page $selpage)
+			redraw
+	}
+}
+
+# B1 clicked $1 times in a row at $2 $3 (pixels)
+fn clickat {
+	switch($1){
+	case 1
+		switch(`{zone $2 $3}){
+		case left
+			prevpage
+		case right
+			nextpage
+		case top
+			gopage 1
+		case bottom
+			lastpage
+		case *
+			unselect
+		}
+	case 2
+		selectat word $2 $3
+	case 3
+		selectat line $2 $3
+	case 4
+		selectat para $2 $3
+	}
+	status=''
+}
+
+# B3 at $1 $2 (pixels): plumb the file name there, or else
+# look for the word there in the next pages
+fn lookat {
+	t=()
+	if(textat file $*)
+		t=`{sed '1,/^-$/d' $tmp.sel}
+	if(! ~ $#t 1 || ! plumbit $t){
+		w=()
+		if(textat word $*)
+			w=`{sed '1,/^-$/d' $tmp.sel}
+		if(~ $#w 1){
+			# from the next page on
+			hit=$w
+			hitpage=$page
+			search $w
+		}
+	}
+	rm -f $tmp.sel
+	status=''
 }
 
 # the first page with the text $2-, from page $1 on,
@@ -160,7 +317,7 @@ fn findpage {
 	p=$1
 	shift
 	if(has mutool)
-		mutool run $PLAN9/lib/apdffind.js find $f $p $* >[2]/dev/null
+		mutool run $PLAN9/lib/apdftext.js find $f $p $* >[2]/dev/null
 	if not if(has pdftotext)
 		pdftotext -q $f - >[2]/dev/null | awk -v 'p='$p -v 's='$"* '
 		BEGIN { RS = "\f"; s = tolower(s) }
@@ -187,11 +344,15 @@ fn search {
 	if(! ~ $p [0-9]*)
 		status=notfound
 	if not{
-		o=$page
-		page=$p
 		hit=($*)
 		hitpage=$p
+		sel=()
+		if(has mutool)
+			sel=`{mutool run $PLAN9/lib/apdftext.js hits $f $p $* >[2]/dev/null}
+		selpage=$p
 		tohit=yes
+		o=$page
+		page=$p
 		if(! render){
 			page=$o
 			render
@@ -354,25 +515,15 @@ fn event {
 	case x X
 		switch($9){
 		case Next pgdown
-			page=`{expr $page + 1}
-			if(! render)
-				page=`{expr $page - 1}
+			nextpage
 		case Prev pgup
-			if(! ~ $page 1){
-				page=`{expr $page - 1}
-				render
-			}
+			prevpage
 		case home
-			if(! ~ $page 1){
-				page=1
-				render
-			}
+			gopage 1
 		case end
-			n=`{npages}
-			if(~ $n [0-9]* && ! ~ $n $page){
-				page=$n
-				render
-			}
+			lastpage
+		case selall
+			selectat page 0 0
 		case zoomtap
 			if(~ $#unzoom 0){
 				unzoom=$res
@@ -392,14 +543,8 @@ fn event {
 				render
 			}
 		case 'goto '*
-			# from the TOC window
-			p=`{echo $9 | awk '{print $2}'}
-			if(~ $p [0-9]* && ! ~ $p $page){
-				o=$page
-				page=$p
-				if(! render)
-					page=$o
-			}
+			# from the TOC window, or a page number typed
+			gopage `{echo $9 | awk '{print $2}'}
 		case Z+
 			unzoom=()
 			res=`{expr $res '*' 5 / 4}
@@ -440,28 +585,27 @@ fn event {
 		if(~ $#t 0 || ! search $t)
 			winwriteevent $*
 	case I
-		# $9 is the buttons, or "1 x1 y1" for a B1 sweep
-		# from $3 $4
+		# $9 is the buttons, "1 n" for n B1 clicks in a row,
+		# or "1 x1 y1" for a B1 sweep from $3 $4
 		b=`{echo $9}
+		n=1
+		if(~ $#b 2)
+			n=$b(2)
+		l=()
+		if(~ $n 1)
+			l=`{linkat $3 $4}
 		if(~ $#b 3){
 			textin $3 $4 $b(2) $b(3) | snarf
+			sel=`{topt $3 $4 $b(2) $b(3)}
+			selpage=$page
+			redraw
 		}
-		if not{
-			l=`{linkat $3 $4}
-			if(! ~ $#l 0)
-				follow $l
-			if not if(~ $b 1){
-				if(! ~ $page 1){
-					page=`{expr $page - 1}
-					render
-				}
-			}
-			if not if(~ $b 4){
-				page=`{expr $page + 1}
-				if(! render)
-					page=`{expr $page - 1}
-			}
-		}
+		if not if(! ~ $#l 0)
+			follow $l
+		if not if(~ $b(1) 1)
+			clickat $n $3 $4
+		if not if(~ $b(1) 4)
+			lookat $3 $4
 	case l L r R
 		winwriteevent $*
 	# others (e.g., typing in the tag) are not sent back:
@@ -475,10 +619,16 @@ winctl dumpdir /
 winctl pagekeys
 winctl sweeps
 winctl zoomtaps
+winctl selects
 unzoom=()
 hit=()
 hitpage=()
 tohit=()
+sel=()
+selpage=()
+dir=`{echo $f | sed 's,/[^/]*$,,'}
+if(~ $#dir 0)
+	dir=/
 echo -n ' Get Next Prev Z+ Z- Z! TOC Text OS ' | winwrite tag
 winctl clean
 if(! render){
@@ -492,4 +642,4 @@ if(~ $fitit yes)
 	zoomfit
 wineventloop
 
-rm -f $tmp.err $tmp.links $tmp.y
+rm -f $tmp.err $tmp.links $tmp.sel

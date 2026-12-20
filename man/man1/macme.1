@@ -139,7 +139,25 @@ With
 space scrolls down, and once the end of the image is shown
 it sends
 .B pgdown
-instead.
+instead; backspace scrolls up, and once the start is shown
+sends
+.B pgup
+(and the next image is shown from its end);
+a number typed (digits, then Return) is sent as
+.B goto
+.IR n .
+The ctl message
+.B keep
+makes the next image written keep the scroll position
+(e.g., the same page with some text highlighted).
+The ctl message
+.B selects
+makes clicks with button 1 carry how many came in a row at the
+same place (double, triple and quadruple clicks), as
+.B 1
+.I n
+in the event text, and Cmd-A come as
+.BR selall .
 .PP
 The ctl message
 .B place
@@ -204,9 +222,22 @@ gives the resolution, the page is fit to the window width
 (scroll to see its bottom).
 Clicking on a link goes to its page, or plumbs it if it
 is not a page of the document (this needs
-.IR mutool );
-clicking elsewhere with button 1 goes to the previous page,
-and with button 3 to the next.
+.IR mutool ).
+Links and file names are plumbed from the directory of the file,
+so a document can refer to files near it (e.g., a design document
+that links to, or names,
+.BR src/foo.c:42 ).
+Elsewhere, a click with button 1 near the left or right edge of
+the page (an eighth of its width) goes to the previous or next
+page, and near its top or bottom (a tenth of its height) to the
+first or last one.
+A double click selects a word, a triple click a line, four
+clicks a paragraph, and Cmd-A the whole page: the text is
+highlighted and put in the snarf buffer
+(this needs
+.IR mutool ).
+Button 3 on a file name plumbs it, as in acme, and on any other
+word goes to the next page with it, highlighted.
 Sweeping a rectangle with button 1 puts the text in it
 in the snarf buffer, and
 .B Text
@@ -241,7 +272,9 @@ and
 in the tag, or the PgDn and PgUp keys, move through the pages;
 Home and End go to the first and last ones;
 space scrolls down, and goes to the next page once the end of
-the page is shown.
+the page is shown, and backspace scrolls up, and goes to the
+end of the previous page once the start is shown.
+Typing a page number and Return goes to that page.
 .B Z+
 and
 .B Z-
