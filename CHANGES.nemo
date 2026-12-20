@@ -187,7 +187,11 @@ macme, apdf, aimg (new, prototype)
 	shift-scrolls as zoomby percent, and send text makes
 	text come to the client as if executed. Gestures that come
 	while the client draws the image for the last one are
-	dropped. apdf shows PDF pages
+	dropped. Windows opened from an image (e.g., plumbed
+	from apdf) go to another column, and deleting a window
+	in a list of tag-only windows gives its space to the next
+	window showing its body, not to the next tag. apdf shows
+	PDF pages
 	(Next, Prev, PgUp, PgDn, Home, End, Z+, Z-, Z! to fit
 	the page width to the window, and Z!! (not in the tag)
 	to fit the whole page; pages start fit to the width,

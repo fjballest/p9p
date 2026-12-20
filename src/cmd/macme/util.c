@@ -462,6 +462,22 @@ erealloc(void *p, uint n)
 	return p;
 }
 
+// macme: the column next to c, to its right if there is one.
+static Column*
+othercol(Column *c)
+{
+	int i;
+
+	for(i=0; i<row.ncol; i++)
+		if(row.col[i] == c)
+			break;
+	if(i+1 < row.ncol)
+		return row.col[i+1];
+	if(i > 0)
+		return row.col[i-1];
+	return c;
+}
+
 /*
  * Heuristic city.
  */
@@ -471,8 +487,9 @@ makenewwindow(Text *t)
 	Column *c;
 	Window *w, *bigw, *emptyw;
 	Text *emptyb;
-	int i, y, el;
+	int i, y, el, fromimg;
 
+	fromimg = 0;
 	if(activecol)
 		c = activecol;
 	else if(seltext && seltext->col)
@@ -484,8 +501,15 @@ makenewwindow(Text *t)
 			error("can't make column");
 		c = row.col[row.ncol-1];
 	}
+	// macme: what is plumbed from an image (eg., a pdf)
+	// goes to another column, to keep the image in sight.
+	if(t == nil && activewin != nil && activewin->img != nil)
+	if(activewin->col == c && row.ncol > 1){
+		c = othercol(c);
+		fromimg = 1;
+	}
 	activecol = c;
-	if(t==nil || t->w==nil || c->nw==0)
+	if(c->nw == 0 || !fromimg && (t == nil || t->w == nil))
 		return coladd(c, nil, nil, -1);
 
 	/* find biggest window and biggest blank spot */
@@ -506,7 +530,7 @@ makenewwindow(Text *t)
 		y = emptyb->fr.r.min.y+emptyb->fr.nlines*font->height;
 	else{
 		/* if this window is in column and isn't much smaller, split it */
-		if(t->col==c && Dy(t->w->r)>2*Dy(bigw->r)/3)
+		if(!fromimg && t->col==c && Dy(t->w->r)>2*Dy(bigw->r)/3)
 			bigw = t->w;
 		y = (bigw->r.min.y + bigw->r.max.y)/2;
 	}

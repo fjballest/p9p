@@ -157,6 +157,102 @@ coladd(Column *c, Window *w, Window *clone, int y)
 	return w;
 }
 
+// macme: a window showing just its tag.
+static int
+tagonly(Window *w)
+{
+	return w->body.fr.maxlines <= 0;
+}
+
+// macme: lay out c->w[i0..i1) from y down, keeping their sizes.
+static int
+colstack(Column *c, int i0, int i1, int y)
+{
+	int i;
+	Rectangle r;
+	Window *w;
+
+	for(i=i0; i<i1; i++){
+		w = c->w[i];
+		r = w->r;
+		r.max.y = y + Dy(w->r);
+		r.min.y = y;
+		y = winresize(w, r, FALSE, FALSE);
+		if(y+Border > c->r.max.y)
+			break;
+		r.min.y = y;
+		r.max.y = y+Border;
+		draw(screen, r, display->black, nil, ZP);
+		y = r.max.y;
+	}
+	return y;
+}
+
+// macme: when the window that would get the space r freed at i
+// shows just its tag, give the space to the first window below
+// (or else above) that shows its body, moving the tag-only
+// windows in between, so they remain a list of tags.
+static int
+colgivetobody(Column *c, int i, Rectangle r, int didmouse)
+{
+	int j, k, y, top, bot;
+	Rectangle r1;
+	Window *w;
+
+	if(!c->safe || c->nw == 0)
+		return 0;
+	if(i < c->nw && !tagonly(c->w[i]))
+		return 0;
+	if(i == c->nw && !tagonly(c->w[i-1]))
+		return 0;
+	for(j=i; j<c->nw; j++)
+		if(!tagonly(c->w[j]))
+			break;
+	if(j < c->nw){		// move tags up, grow w[j] up
+		w = c->w[j];
+		top = r.min.y;
+		bot = w->r.max.y;
+		r1 = c->r;
+		r1.min.y = top;
+		r1.max.y = bot;
+		draw(screen, r1, textcols[BACK], nil, ZP);
+		y = colstack(c, i, j, top);
+		r1.min.y = y;
+		r1.max.y = bot;
+	}else{
+		for(j=i-1; j>=0; j--)
+			if(!tagonly(c->w[j]))
+				break;
+		if(j < 0)
+			return 0;
+		// move tags down, grow w[j] down
+		w = c->w[j];
+		top = w->r.min.y;
+		if(i < c->nw)
+			bot = c->w[i]->r.min.y-Border;
+		else
+			bot = c->r.max.y;
+		r1 = c->r;
+		r1.min.y = top;
+		r1.max.y = bot;
+		draw(screen, r1, textcols[BACK], nil, ZP);
+		y = bot;
+		for(k=j+1; k<i; k++)
+			y -= Border+Dy(c->w[k]->r);
+		colstack(c, j+1, i, y);
+		r1.min.y = y-Border;
+		r1.max.y = y;
+		draw(screen, r1, display->black, nil, ZP);
+		r1.min.y = top;
+		r1.max.y = y-Border;
+	}
+	winresize(w, r1, FALSE, TRUE);
+	// the next tag in the list is now where the mouse is
+	if(!didmouse && i < c->nw && c->w[i]->r.min.y == r.min.y)
+		movetodel(c->w[i]);
+	return 1;
+}
+
 void
 colclose(Column *c, Window *w, int dofree)
 {
@@ -188,6 +284,8 @@ colclose(Column *c, Window *w, int dofree)
 		return;
 	}
 	up = 0;
+	if(colgivetobody(c, i, r, didmouse))
+		return;
 	if(i == c->nw){		/* extend last window down */
 		w = c->w[i-1];
 		r.min.y = w->r.min.y;
