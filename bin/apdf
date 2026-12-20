@@ -200,10 +200,28 @@ fn follow {
 	}
 }
 
-# plumb $1 from the directory of the file (a file: URL as a path),
-# so that documents can refer to files near them
+# plumb $1 from the directory of the file, so that documents can
+# refer to files near them. A file: URL is taken as a path (mutool
+# gives relative links as file://path, and launch links as
+# file:path#page=1), and %xx escapes are undone.
 fn plumbit {
-	plumb -s apdf -w $dir `{echo $1 | sed 's,^file://,,'} >[2]/dev/null
+	plumb -s apdf -w $dir `{echo $1 | awk '{
+		sub(/^file:(\/\/)?/, "")
+		sub(/#page=[0-9]+$/, "")
+		s = ""
+		while(match($0, /%[0-9a-fA-F][0-9a-fA-F]/)){
+			s = s substr($0, 1, RSTART-1) \
+				sprintf("%c", hex(substr($0, RSTART+1, 2)))
+			$0 = substr($0, RSTART+3)
+		}
+		print s $0
+	}
+	function hex(h,   i, n) {
+		n = 0
+		for(i = 1; i <= 2; i++)
+			n = n*16 + index("0123456789abcdef", tolower(substr(h, i, 1))) - 1
+		return n
+	}'} >[2]/dev/null
 }
 
 # where the point $1 $2 (pixels) is in the page:
