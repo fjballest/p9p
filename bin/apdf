@@ -1,11 +1,13 @@
 #!/usr/local/plan9/bin/rc
 # apdf [-r dpi] file [page] - show a PDF in a macme window, a page at a time.
 # Next and Prev in the tag (or PgDn and PgUp, Home and End) move
-# through the pages; Z+ and Z- scale them, and Z! fits the
-# page to the window.
+# through the pages; space scrolls down, and goes to the next page
+# once the end of the page is shown. Z+ and Z- scale the pages,
+# Z! fits the page width to the window, and Z!! (not in the tag)
+# fits the whole page.
 # Pages are rendered with mutool, pdftoppm, or gs, whichever is
 # found first (mutool looks best: port install mupdf).
-# Without -r, the first page shown is fit to the window.
+# Without -r, the first page shown is fit to the window width.
 # A click on a link follows it (plumbing it if it is not a page of
 # the document; needs mutool); elsewhere, B1 goes to the previous
 # page and B3 to the next. Sweeping with B1 snarfs the text in the
@@ -16,6 +18,9 @@
 # next (or the previous) one; shift-scrolling zooms in or out
 # around the mouse. TOC shows the table of contents in a window,
 # where B3 on a line goes to its page (needs mutool).
+# B3 on text in the tag (or Look text) goes to the next page with
+# that text, highlighted (needs mutool; with pdftotext, only goes
+# to the page); if no page has it, acme looks for it as usual.
 . $PLAN9/lib/acme.rc
 ifs=' 	
 '
@@ -59,12 +64,13 @@ fn npages {
 			-c '('$f') (r) file runpdfbegin pdfpagecount = quit' >[2]/dev/null
 }
 
-# scale factor to fit the image in the window
+# scale factor to fit the image width in the window,
+# or the whole image with fit all
 fn fit {
-	winread image | awk '{
+	winread image | awk -v 'all='$#* '{
 		if($3 <= 0 || $4 <= 0){ print 1; exit }
 		x = $1/$3; y = $2/$4
-		print (x < y) ? x : y
+		print (all > 0 && y < x) ? y : x
 	}'
 }
 
@@ -76,8 +82,12 @@ fn render {
 		echo apdf: no mutool, pdftoppm, or gs >[1=2]
 		exit render
 	}
-	if(has mutool)
-		mutool draw -q -r $res -o $tmp.png $f $page >[2]$tmp.err
+	rm -f $tmp.y
+	if(~ $page $hitpage && has mutool)
+		mutool run $PLAN9/lib/apdffind.js draw $f $page $res \
+			$tmp.png $hit >$tmp.y >[2]$tmp.err
+	if(! test -s $tmp.png && has mutool)
+		mutool draw -q -r $res -o $tmp.png $f $page >>[2]$tmp.err
 	if(! test -s $tmp.png && has pdftoppm)
 		pdftoppm -f $page -l $page -r $res -png -singlefile $f $tmp >>[2]$tmp.err
 	if(! test -s $tmp.png && has gs)
@@ -91,6 +101,11 @@ fn render {
 	if not{
 		png -t $tmp.png | winwrite image
 		rm -f $tmp.png $tmp.err
+		# scroll to the match just found
+		if(~ $tohit yes && test -s $tmp.y)
+			winctl showat `{cat $tmp.y}
+		tohit=()
+		rm -f $tmp.y
 		# so Dump and Load bring the window back as it is
 		winctl dump apdf -r $res $f $page
 		links
@@ -98,9 +113,10 @@ fn render {
 	}
 }
 
-# render again at the resolution that fits the page in the window
+# render again at the resolution that fits the page width
+# in the window (or the whole page, with zoomfit all)
 fn zoomfit {
-	r=`{fit | awk '{r = int('$res' * $1); print (r < 10) ? 10 : r}'}
+	r=`{fit $* | awk '{r = int('$res' * $1); print (r < 10) ? 10 : r}'}
 	if(! ~ $r $res){
 		res=$r
 		render
@@ -135,6 +151,52 @@ fn follow {
 		}
 	case *
 		plumb $1
+	}
+}
+
+# the first page with the text $2-, from page $1 on,
+# going on from the first page after the last one
+fn findpage {
+	p=$1
+	shift
+	if(has mutool)
+		mutool run $PLAN9/lib/apdffind.js find $f $p $* >[2]/dev/null
+	if not if(has pdftotext)
+		pdftotext -q $f - >[2]/dev/null | awk -v 'p='$p -v 's='$"* '
+		BEGIN { RS = "\f"; s = tolower(s) }
+		{ has[NR] = index(tolower($0), s) > 0 }
+		END {
+			# the text ends with a form feed
+			if($0 ~ /^[ \t\n]*$/)
+				NR--
+			for(i = 0; i < NR; i++){
+				n = (p - 1 + i) % NR + 1
+				if(has[n]){ print n; exit }
+			}
+		}'
+}
+
+# go to the next page with the text $* and highlight it there
+# (this page, unless it was the last one found); fails if no
+# page has it
+fn search {
+	from=$page
+	if(~ $page $hitpage && test x$"hit '=' x$"*)
+		from=`{expr $page + 1}
+	p=`{findpage $from $*}
+	if(! ~ $p [0-9]*)
+		status=notfound
+	if not{
+		o=$page
+		page=$p
+		hit=($*)
+		hitpage=$p
+		tohit=yes
+		if(! render){
+			page=$o
+			render
+		}
+		status=''
 	}
 }
 
@@ -351,6 +413,13 @@ fn event {
 		case Z!
 			unzoom=()
 			zoomfit
+		case Z!!
+			unzoom=()
+			zoomfit all
+		case 'Look '*
+			t=`{echo $9 | sed 's/^Look[ 	]*//'}
+			if(~ $#t 0 || ! search $t)
+				winwriteevent $*
 		case TOC
 			showtoc
 		case Text
@@ -365,6 +434,11 @@ fn event {
 		case *
 			winwriteevent $*
 		}
+	case l
+		# B3 in the tag: look for the text in the PDF
+		t=`{echo $9}
+		if(~ $#t 0 || ! search $t)
+			winwriteevent $*
 	case I
 		# $9 is the buttons, or "1 x1 y1" for a B1 sweep
 		# from $3 $4
@@ -400,6 +474,9 @@ winctl pagekeys
 winctl sweeps
 winctl zoomtaps
 unzoom=()
+hit=()
+hitpage=()
+tohit=()
 echo -n ' Get Next Prev Z+ Z- Z! TOC Text OS ' | winwrite tag
 winctl clean
 if(! render){
@@ -413,4 +490,4 @@ if(~ $fitit yes)
 	zoomfit
 wineventloop
 
-rm -f $tmp.err $tmp.links
+rm -f $tmp.err $tmp.links $tmp.y
