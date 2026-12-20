@@ -722,6 +722,18 @@ xfidctlwrite(Xfid *x, Window *w)
 			imgsend(w, pp);
 			m += (q+1) - (p+5);
 		}else
+		if(strncmp(p, "showat ", 7) == 0){	// macme: scroll to show image line y
+			pp = p+7;
+			m = 7;
+			q = memchr(pp, '\n', e-pp);
+			if(q == nil){
+				err = Ebadctl;
+				break;
+			}
+			*q = 0;
+			imgshowat(w, atoi(pp));
+			m += (q+1) - (p+7);
+		}else
 		if(strncmp(p, "place ", 6) == 0){	// macme: move to column n at percent
 			pp = p+6;
 			m = 6;

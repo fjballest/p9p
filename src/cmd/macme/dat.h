@@ -337,6 +337,7 @@ void	imgmouse(Window*, Mouse*);
 Channel*	imgzoomc(void);
 void	imgzoomfire(void);
 void	imgsend(Window*, char*);
+void	imgshowat(Window*, int);
 int	imgtype(Window*, Rune);
 char*	imgload(Window*);
 void	imgfree(Window*);

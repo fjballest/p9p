@@ -12,7 +12,10 @@
  * end or the start of the image sends pgdown or pgup, and the
  * image for pgup is shown from its end. zoomtaps makes a double
  * tap (smart zoom, from devdraw) come as zoomtap; the next image
- * keeps the tapped point under the mouse.
+ * keeps the tapped point under the mouse. With pagekeys, space
+ * scrolls down, and sends pgdown once the end of the image is
+ * shown. The ctl message showat y scrolls to show the image
+ * line y (e.g., a match found by the client).
  * Reading the image file gives the size of the panel and of
  * the image, to fit the image to the panel.
  * nemo
@@ -117,6 +120,29 @@ imgscroll(Window *w, int dy)
 	imgclamp(w);
 	if(!eqpt(o, w->imgoff))
 		imgdraw(w);
+}
+
+// is the end of the image shown?
+static int
+imgatend(Window *w)
+{
+	return w->img == nil ||
+		w->imgoff.y+Dy(imgrect(w)) >= Dy(w->img->r);
+}
+
+// the ctl message showat: scroll so that the image line y
+// is shown, a third of the way down, if it is not shown
+void
+imgshowat(Window *w, int y)
+{
+	int dy;
+
+	if(w->img == nil)
+		return;
+	dy = Dy(imgrect(w));
+	if(y >= w->imgoff.y && y < w->imgoff.y+dy)
+		return;
+	imgscroll(w, y - dy/3 - w->imgoff.y);
 }
 
 // sweep a rectangle with B1, from the screen point p, within r.
@@ -463,6 +489,10 @@ imgtype(Window *w, Rune r)
 			return imgkey(w, "home");
 		case Kend:
 			return imgkey(w, "end");
+		case ' ':
+			if(imgatend(w))
+				return imgkey(w, "pgdown");
+			break;
 		}
 	h = w->body.fr.font->height;
 	page = Dy(imgrect(w)) - h;

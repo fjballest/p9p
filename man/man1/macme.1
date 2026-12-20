@@ -127,6 +127,19 @@ The ctl message
 makes
 .I text
 come to the client as if it had been executed.
+The ctl message
+.B showat
+.I y
+scrolls the image to show its line
+.I y
+(a third of the way down), unless it is shown already;
+clients use it to show what they found.
+With
+.BR pagekeys ,
+space scrolls down, and once the end of the image is shown
+it sends
+.B pgdown
+instead.
 .PP
 The ctl message
 .B place
@@ -187,7 +200,8 @@ gives the best pages; on macOS,
 .BR "brew install mupdf-tools" ).
 Unless
 .B -r
-gives the resolution, the page is fit to the window.
+gives the resolution, the page is fit to the window width
+(scroll to see its bottom).
 Clicking on a link goes to its page, or plumbs it if it
 is not a page of the document (this needs
 .IR mutool );
@@ -225,13 +239,28 @@ entry; button 3 on an entry goes to its page.
 and
 .B Prev
 in the tag, or the PgDn and PgUp keys, move through the pages;
-Home and End go to the first and last ones.
+Home and End go to the first and last ones;
+space scrolls down, and goes to the next page once the end of
+the page is shown.
 .B Z+
 and
 .B Z-
-change their size, and
+change their size,
 .B Z!
-fits the page to the window.
+fits the page width to the window, and
+.B Z!!
+(typed, it is not in the tag) fits the whole page.
+Button 3 on text in the tag (or executing
+.B Look
+.IR text )
+goes to the next page with that text (this one first, if it
+has it and the text is new), shown highlighted and scrolled into
+view (this needs
+.IR mutool ;
+with only
+.I pdftotext
+it just goes to the page); if no page has it, acme looks for it
+as usual.
 .PP
 .I Aimg
 shows an image file (PNG, JPEG and GIF with the
