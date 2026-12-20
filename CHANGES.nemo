@@ -210,7 +210,8 @@ macme, apdf, aimg (new, prototype)
 	a word, line or paragraph, and Cmd-A the page (ctl selects
 	and keep); B3 plumbs a file name, or else goes to the next
 	page with the word; links and file names are plumbed from
-	the PDF's directory), aimg shows image files (Z+,
+	the PDF's directory, file: links as paths, with %xx
+	escapes undone), aimg shows image files (Z+,
 	Z-, Z!), and aweb shows web pages rendered by a
 	headless Chrome (clicks follow links; Links, Back,
 	Reload, More, Z+, Z-, and Login to log in to a site
