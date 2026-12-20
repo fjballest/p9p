@@ -256,6 +256,13 @@ struct Window
 	uchar	overok;	// it stopped there before trying again
 	uint	busy;	// when a gesture was sent, until the next image
 	uint	dropt;	// when a gesture was last dropped
+	uchar	selects;	// send click counts, and Cmd-A as selall
+	uint	clickt;	// when B1 was last clicked
+	Point	clickxy;	// and where
+	int	nclick;	// clicks in a row there
+	uchar	keepoff;	// the next image keeps imgoff
+	int	pageno;	// page number typed
+	uchar	npageno;	// its digits
 	Rectangle	r;
 	uchar	isdir;
 	uchar	isscratch;
@@ -338,6 +345,7 @@ Channel*	imgzoomc(void);
 void	imgzoomfire(void);
 void	imgsend(Window*, char*);
 void	imgshowat(Window*, int);
+void	imgclicks(Window*);
 int	imgtype(Window*, Rune);
 char*	imgload(Window*);
 void	imgfree(Window*);

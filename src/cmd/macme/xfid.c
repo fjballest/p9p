@@ -722,6 +722,14 @@ xfidctlwrite(Xfid *x, Window *w)
 			imgsend(w, pp);
 			m += (q+1) - (p+5);
 		}else
+		if(strncmp(p, "selects", 7) == 0){	// macme: click counts, Cmd-A
+			w->selects = TRUE;
+			m = 7;
+		}else
+		if(strncmp(p, "keep", 4) == 0){	// macme: next image keeps the scroll
+			w->keepoff = TRUE;
+			m = 4;
+		}else
 		if(strncmp(p, "showat ", 7) == 0){	// macme: scroll to show image line y
 			pp = p+7;
 			m = 7;
